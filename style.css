@@ -1430,3 +1430,71 @@ body.image-panel-open {
   color: #72777d;
   font-size: 15px;
 }
+
+
+/* ==============================
+   ログイン・お知らせ
+   ============================== */
+
+.login-button {
+  margin-left: auto;
+  padding: 6px 12px;
+  color: #36c;
+  background: #ffffff;
+  border: 1px solid #a2a9b1;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.login-button:hover {
+  background: #eaf3ff;
+}
+
+.site-notice {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 1px solid #a7d7f9;
+  background: #eaf3ff;
+  font-size: 14px;
+}
+
+.site-notice.error {
+  border-color: #d33;
+  background: #fee7e6;
+  color: #b32424;
+}
+
+.login-required,
+.upload-banner {
+  margin: 20px 0;
+  padding: 16px;
+  border: 1px solid #a7d7f9;
+  background: #eaf3ff;
+}
+
+.upload-button {
+  padding: 10px 18px;
+  color: #ffffff;
+  background: #36c;
+  border: 1px solid #36c;
+  border-radius: 4px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.upload-button:disabled {
+  opacity: 0.6;
+}
+
+.upload-status {
+  margin-bottom: 0;
+  color: #54595d;
+  font-size: 14px;
+}
+
+.loading-message {
+  color: #72777d;
+  font-size: 14px;
+}

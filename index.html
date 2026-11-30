@@ -29,6 +29,8 @@
   </nav>
 
   <main>
+    <p class="loading-message">読み込み中…</p>
+
     <section class="welcome">
       <h1>奴らWikiへようこそ</h1>
       <p>
@@ -54,6 +56,22 @@
       <div id="draft-articles"></div>
     </section>
 
+    <!-- 以前の記事の取り込み（ログインしているときだけ表示） -->
+    <section id="import-section" hidden>
+      <details>
+        <summary>以前の記事を取り込む（バックアップから）</summary>
+        <p class="section-help">
+          以前の奴らWikiで export.html を開いて保存したバックアップファイルを選ぶか、
+          コピーした内容を下の欄に貼り付けてから「取り込む」を押してください。
+          同じタイトルの記事がすでにある場合、その記事は取り込みません。
+        </p>
+        <p><input type="file" id="import-file" accept=".json,application/json,text/plain"></p>
+        <p><textarea id="import-text" rows="3" placeholder="ここにコピーした内容を貼り付け" style="width: 100%;"></textarea></p>
+        <button type="button" id="import-button" class="upload-button">取り込む</button>
+        <p id="import-status" class="upload-status"></p>
+      </details>
+    </section>
+
     <section id="categories">
       <h2>分類</h2>
       <ul id="category-list" class="category-list"></ul>
@@ -72,6 +90,6 @@
     </footer>
   </main>
 
-  <script src="script.js"></script>
+  <script type="module" src="script.js"></script>
 </body>
 </html>

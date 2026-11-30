@@ -2,14 +2,17 @@
 // 奴らWiki スクリプト
 // すべてのページで読み込まれ、
 // ページの中にある要素に応じて必要な処理だけが動きます。
+// 記事は Firebase（store.js）に保存します。
 // ==============================
+
+import * as store from "./store.js";
 
 
 // ==============================
 // 共通の設定
 // ==============================
 
-// 記事を保存する場所（localStorage のキー）
+// 以前このブラウザの中に記事を保存していた場所（Firebase への移行用）
 const STORAGE_KEY = "yatsuraWikiArticles";
 
 // あらかじめ用意した記事（今は無し）
@@ -40,19 +43,171 @@ const DEFAULT_CAPTION = "画像の説明（必要なら入力）";
 // 共通の便利な関数
 // ==============================
 
-// 保存されている記事をすべて読み込む
+// ページを開いたときに Firebase から読み込んだ記事
+let articleCache = [];
+
+// 読み込んだ記事をすべて返す
 function loadArticles() {
+  return articleCache;
+}
+
+// 保存した画像（data-image-id）を読み込んで表示する
+function loadImagesIn(root) {
+  root.querySelectorAll("img[data-image-id]").forEach(image => {
+    if (image.getAttribute("src")) return;
+
+    store.getImage(image.dataset.imageId).then(src => {
+      if (src) image.src = src;
+    });
+  });
+}
+
+// 記事が使っている画像の id をすべて集める
+function collectImageIds(article) {
+  const ids = new Set();
+  const htmlList = [article.introHtml, ...(article.sections || []).map(section => section.html)];
+
+  htmlList.forEach(html => {
+    for (const match of String(html || "").matchAll(/data-image-id="([^"]+)"/g)) {
+      ids.add(match[1]);
+    }
+  });
+
+  if (article.mainImageId) ids.add(article.mainImageId);
+  return ids;
+}
+
+// 画像の容量が大きすぎる場合は小さくする（1枚 約900KB まで）
+const MAX_IMAGE_DATA_LENGTH = 900000;
+
+function fitImageDataUrl(dataUrl) {
+  if (dataUrl.length <= MAX_IMAGE_DATA_LENGTH) {
+    return Promise.resolve(dataUrl);
+  }
+
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+
+    image.onerror = () => reject(new Error("画像を読み込めませんでした。"));
+
+    image.onload = () => {
+      for (const maxSize of [1280, 1000, 800, 600]) {
+        const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+
+        const context = canvas.getContext("2d");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+        const result = canvas.toDataURL("image/jpeg", 0.8);
+
+        if (result.length <= MAX_IMAGE_DATA_LENGTH) {
+          resolve(result);
+          return;
+        }
+      }
+
+      reject(new Error("画像が大きすぎます。別の画像を選んでください。"));
+    };
+
+    image.src = dataUrl;
+  });
+}
+
+// ページの上にお知らせを出す
+function showNotice(text, isError) {
+  const main = document.querySelector("main") || document.body;
+  const notice = document.createElement("div");
+  notice.className = isError ? "site-notice error" : "site-notice";
+  notice.textContent = text;
+  main.prepend(notice);
+  return notice;
+}
+
+// ログインしていなければログインをすすめる（ログイン済みなら true）
+async function requireLogin(message) {
+  if (store.currentUser()) return true;
+
+  if (confirm(message + "\nGoogleアカウントでログインしますか？")) {
+    await signInAndReload();
+  }
+
+  return false;
+}
+
+async function signInAndReload() {
   try {
-    const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(list) ? list : [];
+    await store.signIn();
+    location.reload();
   } catch (error) {
-    return [];
+    if (
+      error.code !== "auth/popup-closed-by-user" &&
+      error.code !== "auth/cancelled-popup-request"
+    ) {
+      alert("ログインできませんでした：" + error.message);
+    }
   }
 }
 
-// 記事をすべて保存する
-function saveArticles(list) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+// ヘッダーにログイン／ログアウトのボタンを付ける
+function renderLoginButton() {
+  const headerTop = document.querySelector(".site-header-top");
+  if (!headerTop) return;
+
+  const user = store.currentUser();
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "login-button";
+  button.textContent = user ? "ログアウト" : "ログイン";
+  button.title = user
+    ? (user.displayName || "Googleアカウント") + " でログイン中"
+    : "Googleアカウントでログイン";
+
+  button.addEventListener("click", async () => {
+    if (!store.currentUser()) {
+      await signInAndReload();
+      return;
+    }
+
+    if (!confirm("ログアウトしますか？")) return;
+
+    await store.signOut();
+    location.reload();
+  });
+
+  headerTop.appendChild(button);
+}
+
+// 起動：Firebase に接続して記事を読み込む
+async function startWiki() {
+  if (!store.isConfigured) {
+    showNotice(
+      "Firebase の設定がまだです。firebase-config.js に設定を貼り付けてください。",
+      true
+    );
+    return false;
+  }
+
+  try {
+    await store.init();
+  } catch (error) {
+    showNotice("Firebase に接続できませんでした：" + error.message, true);
+    return false;
+  }
+
+  renderLoginButton();
+
+  try {
+    articleCache = await store.fetchArticles();
+  } catch (error) {
+    showNotice("記事を読み込めませんでした：" + error.message, true);
+    return false;
+  }
+
+  return true;
 }
 
 // 公開されている記事だけ（下書きを除く）
@@ -370,6 +525,15 @@ function renderCategoryLinks(listElement, articleList) {
 
 
 // ==============================
+// 起動（記事を読み込み終わるまで、ここから下の処理は待つ）
+// ==============================
+
+const wikiReady = await startWiki();
+
+document.querySelectorAll(".loading-message").forEach(element => element.remove());
+
+
+// ==============================
 // ランダムな記事
 // ==============================
 
@@ -453,7 +617,7 @@ function renderArticlePage() {
 
     deleteLink.addEventListener("click", event => {
       event.preventDefault();
-      deleteArticle(article.title);
+      deleteArticle(article);
     });
   }
 
@@ -480,7 +644,14 @@ function renderArticlePage() {
   const mainImageContainer = document.getElementById("main-image-container");
   const articleMainImage = document.getElementById("article-main-image");
 
-  if (article.mainImage) {
+  if (article.mainImageId) {
+    store.getImage(article.mainImageId).then(src => {
+      if (!src) return;
+      articleMainImage.src = src;
+      articleMainImage.alt = article.title;
+      mainImageContainer.hidden = false;
+    });
+  } else if (article.mainImage) {
     articleMainImage.src = article.mainImage;
     articleMainImage.alt = article.title;
     mainImageContainer.hidden = false;
@@ -509,6 +680,7 @@ function renderArticlePage() {
   }
 
   convertWikiLinksInElement(intro);
+  loadImagesIn(intro);
 
   // ---------- 目次と見出し ----------
   const toc = document.querySelector(".toc ol");
@@ -584,6 +756,7 @@ function renderSectionBody(section, container) {
     });
 
     convertWikiLinksInElement(container);
+    loadImagesIn(container);
     return;
   }
 
@@ -829,7 +1002,10 @@ function renderRelated(article, allArticles) {
 }
 
 // 記事を削除する
-function deleteArticle(title) {
+async function deleteArticle(article) {
+  if (!(await requireLogin("記事を削除するにはログインが必要です。"))) return;
+
+  const title = article.title;
   const list = loadArticles();
   const childCount = list.filter(item => item.parent === title).length;
 
@@ -843,7 +1019,19 @@ function deleteArticle(title) {
 
   if (!confirm(confirmMessage)) return;
 
-  saveArticles(list.filter(item => item.title !== title));
+  try {
+    await store.deleteArticle(article.id);
+  } catch (error) {
+    alert("削除できませんでした：" + error.message);
+    return;
+  }
+
+  // 記事で使っていた画像も消す（失敗しても記事の削除は完了している）
+  const imageIds = [...collectImageIds(article)];
+
+  if (imageIds.length > 0) {
+    await store.deleteImages(imageIds).catch(() => {});
+  }
 
   alert("「" + title + "」を削除しました。");
   location.href = "index.html";
@@ -910,6 +1098,223 @@ if (draftArticlesElement) {
       draftArticlesElement.appendChild(item);
     });
   }
+}
+
+// このブラウザに残っている以前の記事を Firebase に移す
+if (articleCountElement && wikiReady) {
+  const localArticles = readLocalArticles();
+  const alreadyUploaded = localStorage.getItem(STORAGE_KEY + "Uploaded") === "yes";
+
+  if (localArticles.length > 0 && !alreadyUploaded) {
+    showUploadBanner(localArticles);
+  }
+}
+
+function readLocalArticles() {
+  try {
+    const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    return Array.isArray(list) ? list.filter(article => article && article.title) : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function showUploadBanner(localArticles) {
+  const banner = document.createElement("section");
+  banner.className = "upload-banner";
+
+  const text = document.createElement("p");
+  text.textContent =
+    "このブラウザに、以前作った記事が " + localArticles.length +
+    " 件残っています。アップロードすると、みんなが見られるようになります。";
+
+  const status = document.createElement("p");
+  status.className = "upload-status";
+
+  const uploadButton = document.createElement("button");
+  uploadButton.type = "button";
+  uploadButton.className = "upload-button";
+  uploadButton.textContent = "Wikiにアップロードする";
+
+  uploadButton.addEventListener("click", async () => {
+    if (!(await requireLogin("アップロードするにはログインが必要です。"))) return;
+
+    uploadButton.disabled = true;
+
+    try {
+      const result = await uploadLocalArticles(localArticles, status);
+      localStorage.setItem(STORAGE_KEY + "Uploaded", "yes");
+
+      alert(uploadResultMessage(result));
+      location.reload();
+    } catch (error) {
+      status.textContent = "アップロードできませんでした：" + error.message;
+      uploadButton.disabled = false;
+    }
+  });
+
+  banner.append(text, uploadButton, status);
+  document.querySelector(".welcome").after(banner);
+}
+
+function uploadResultMessage(result) {
+  let message = result.done + " 件の記事をアップロードしました。";
+
+  if (result.skipped.length > 0) {
+    message +=
+      "\n同じタイトルの記事がすでにあったため、次の記事はアップロードしませんでした：\n" +
+      result.skipped.join("、");
+  }
+
+  return message;
+}
+
+// バックアップ（export.html で保存したもの）から記事を取り込む
+const importSection = document.getElementById("import-section");
+
+if (importSection && wikiReady && store.currentUser()) {
+  importSection.hidden = false;
+
+  const fileInput = document.getElementById("import-file");
+  const textInput = document.getElementById("import-text");
+  const importButton = document.getElementById("import-button");
+  const importStatus = document.getElementById("import-status");
+
+  importButton.addEventListener("click", async () => {
+    let text = textInput.value.trim();
+
+    if (fileInput.files[0]) {
+      text = await fileInput.files[0].text();
+    }
+
+    let list;
+
+    try {
+      list = JSON.parse(text);
+    } catch (error) {
+      importStatus.textContent =
+        "読み込めませんでした。バックアップのファイルか、コピーした内容を確認してください。";
+      return;
+    }
+
+    list = Array.isArray(list) ? list.filter(article => article && article.title) : [];
+
+    if (list.length === 0) {
+      importStatus.textContent = "取り込める記事が見つかりませんでした。";
+      return;
+    }
+
+    if (!confirm(list.length + " 件の記事を取り込みますか？")) return;
+
+    importButton.disabled = true;
+
+    try {
+      const result = await uploadLocalArticles(list, importStatus);
+      alert(uploadResultMessage(result));
+      location.reload();
+    } catch (error) {
+      importStatus.textContent = "取り込めませんでした：" + error.message;
+      importButton.disabled = false;
+    }
+  });
+}
+
+// 本文の中の画像を Firebase に移す
+async function moveInlineImages(html) {
+  const box = document.createElement("div");
+  box.innerHTML = html || "";
+
+  for (const image of box.querySelectorAll('img[src^="data:"]')) {
+    const data = await fitImageDataUrl(image.getAttribute("src"));
+    image.dataset.imageId = await store.uploadImage(data);
+    image.removeAttribute("src");
+  }
+
+  return box.innerHTML;
+}
+
+// 文字を HTML の中に安全に入れられる形にする
+function escapeHtml(text) {
+  const box = document.createElement("div");
+  box.textContent = String(text || "");
+  return box.innerHTML;
+}
+
+// 以前の形式の見出しを、今の形式（html）にする
+function legacySectionHtml(section) {
+  if (Array.isArray(section.blocks) && section.blocks.length > 0) {
+    return section.blocks.map(block => {
+      if (block.type === "image" && block.image) {
+        return '<figure class="wiki-image" data-align="center" style="width: ' +
+          (Number(block.width) || 100) + '%;"><img src="' + block.image + '" alt="">' +
+          (block.caption ? "<figcaption>" + escapeHtml(block.caption) + "</figcaption>" : "") +
+          "</figure>";
+      }
+      return "<div>" + escapeHtml(block.text) + "</div>";
+    }).join("");
+  }
+
+  let html = "<div>" + escapeHtml(section.text) + "</div>";
+
+  if (section.image) {
+    html += '<figure class="wiki-image" data-align="center" style="width: 100%;"><img src="' +
+      section.image + '" alt="">' +
+      (section.imageCaption ? "<figcaption>" + escapeHtml(section.imageCaption) + "</figcaption>" : "") +
+      "</figure>";
+  }
+
+  return html;
+}
+
+async function uploadLocalArticles(localArticles, status) {
+  const existingTitles = new Set(loadArticles().map(article => article.title));
+  const skipped = [];
+  let done = 0;
+
+  for (const [index, old] of localArticles.entries()) {
+    status.textContent =
+      "アップロード中…（" + (index + 1) + " / " + localArticles.length + "）" + old.title;
+
+    if (existingTitles.has(old.title)) {
+      skipped.push(old.title);
+      continue;
+    }
+
+    const article = { ...old, draft: Boolean(old.draft) };
+    delete article.id;
+
+    if (old.introHtml !== undefined) {
+      article.introHtml = await moveInlineImages(old.introHtml);
+    }
+
+    article.sections = [];
+
+    for (const section of old.sections || []) {
+      const html = section.html || legacySectionHtml(section);
+
+      article.sections.push({
+        id: section.id,
+        title: section.title || "",
+        html: await moveInlineImages(html),
+        text: section.text || "",
+        infobox: section.infobox
+      });
+    }
+
+    if (old.mainImage && old.mainImage.startsWith("data:")) {
+      article.mainImageId = await store.uploadImage(await fitImageDataUrl(old.mainImage));
+    }
+
+    article.mainImage = undefined;
+    article.createdAt = old.createdAt || Date.now();
+    article.updatedAt = old.updatedAt || Date.now();
+
+    await store.createArticle(article);
+    existingTitles.add(old.title);
+    done++;
+  }
+
+  return { done, skipped };
 }
 
 // 分類の一覧（トップページ）
@@ -981,10 +1386,18 @@ function createSearchResultItem(article) {
   const thumbnail = document.createElement("div");
   thumbnail.className = "search-item-thumbnail";
 
-  if (article.mainImage) {
+  if (article.mainImageId || article.mainImage) {
     const image = document.createElement("img");
-    image.src = article.mainImage;
     image.alt = "";
+
+    if (article.mainImageId) {
+      store.getImage(article.mainImageId).then(src => {
+        if (src) image.src = src;
+      });
+    } else {
+      image.src = article.mainImage;
+    }
+
     thumbnail.appendChild(image);
   } else {
     thumbnail.classList.add("no-image");
@@ -1077,7 +1490,9 @@ if (searchPageInput) {
   });
 
   // search.html?q=〇〇 で開いたときはその言葉で検索
-  searchPageInput.value = new URLSearchParams(location.search).get("q") || "";
+  // （読み込み中にすでに入力していた文字は消さない）
+  const queryFromUrl = new URLSearchParams(location.search).get("q");
+  if (queryFromUrl) searchPageInput.value = queryFromUrl;
   showSearchResults();
   searchPageInput.focus();
 }
@@ -1151,6 +1566,34 @@ if (document.getElementById("create-form")) {
 
 function setupCreatePage() {
   const createForm = document.getElementById("create-form");
+
+  // 記事を書くにはログインが必要
+  if (!wikiReady || !store.currentUser()) {
+    createForm.hidden = true;
+    document.querySelector(".wiki-link-help").hidden = true;
+
+    if (wikiReady) {
+      const box = document.createElement("div");
+      box.className = "login-required";
+
+      const text = document.createElement("p");
+      text.textContent = "記事を書いたり編集したりするには、Googleアカウントでのログインが必要です。";
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "upload-button";
+      button.textContent = "Googleアカウントでログイン";
+      button.addEventListener("click", signInAndReload);
+
+      box.append(text, button);
+      createForm.before(box);
+    }
+
+    return;
+  }
+
+  createForm.hidden = false;
+
   const urlParams = new URLSearchParams(location.search);
   const editTitle = urlParams.get("edit");
 
@@ -1233,10 +1676,18 @@ function setupCreatePage() {
   const mainImagePlaceholder = document.getElementById("main-image-placeholder");
   const removeMainImageButton = document.getElementById("remove-main-image");
 
+  // 新しく選んだ画像（保存するときにアップロードする）
   let mainImageData = "";
+  // すでに保存してある画像の id
+  let mainImageId = "";
 
   function showMainImage(data) {
     mainImageData = data;
+    mainImageId = "";
+    showMainImagePreview(data);
+  }
+
+  function showMainImagePreview(data) {
     mainImagePreview.src = data;
     mainImagePreview.style.display = "block";
     mainImagePlaceholder.style.display = "none";
@@ -1256,6 +1707,7 @@ function setupCreatePage() {
 
   removeMainImageButton.addEventListener("click", () => {
     mainImageData = "";
+    mainImageId = "";
     mainImageInput.value = "";
     mainImagePreview.removeAttribute("src");
     mainImagePreview.style.display = "none";
@@ -1410,8 +1862,8 @@ function setupCreatePage() {
 
         // GIF は動きが消えないように、そのまま使う
         if (file.type === "image/gif") {
-          if (file.size > 1024 * 1024) {
-            reject(new Error("GIF画像は1MB以下にしてください。"));
+          if (dataUrl.length > MAX_IMAGE_DATA_LENGTH) {
+            reject(new Error("GIF画像は約650KB以下にしてください。"));
           } else {
             resolve(dataUrl);
           }
@@ -1447,11 +1899,12 @@ function setupCreatePage() {
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
           // PNG（透明部分あり）は WebP、それ以外は JPEG にして容量を減らす
-          resolve(
+          // 保存できる大きさを超える場合はさらに小さくする
+          fitImageDataUrl(
             isPng
               ? canvas.toDataURL("image/webp", 0.9)
               : canvas.toDataURL("image/jpeg", 0.85)
-          );
+          ).then(resolve, reject);
         };
 
         image.src = dataUrl;
@@ -1530,6 +1983,18 @@ function setupCreatePage() {
       prepareInfobox(box);
       ensureEditableAfter(box);
     });
+
+    // 保存してある画像を読み込む
+    loadImagesIn(area);
+  }
+
+  // まだアップロードしていない画像（新しく入れた画像）をアップロードする
+  async function uploadPendingImages(area) {
+    for (const image of area.querySelectorAll('img[src^="data:"]')) {
+      if (image.dataset.imageId) continue;
+      const data = await fitImageDataUrl(image.getAttribute("src"));
+      image.dataset.imageId = await store.uploadImage(data);
+    }
   }
 
   // 情報テンプレート（表）の1行を作る
@@ -2000,6 +2465,11 @@ function setupCreatePage() {
       const image = figure.querySelector("img");
       const caption = figure.querySelector("figcaption");
 
+      // アップロード済みの画像は id だけ保存する（画像そのものは別に保存してある）
+      if (image && image.dataset.imageId) {
+        image.removeAttribute("src");
+      }
+
       if (caption) {
         caption.removeAttribute("contenteditable");
         caption.removeAttribute("data-placeholder");
@@ -2063,7 +2533,7 @@ function setupCreatePage() {
         <label>見出し名</label>
         <button type="button" class="remove-section-button">この見出しを削除</button>
       </div>
-      <input type="text" class="section-title" placeholder="例：概要">
+      <input type="text" class="section-title" placeholder="例：歴史">
 
       <label>文章</label>
       <div class="editor-toolbar"></div>
@@ -2148,7 +2618,12 @@ function setupCreatePage() {
     overviewInput.value = articleToEdit.overview || "";
     parentInput.value = articleToEdit.parent || "";
 
-    if (articleToEdit.mainImage) {
+    if (articleToEdit.mainImageId) {
+      mainImageId = articleToEdit.mainImageId;
+      store.getImage(mainImageId).then(src => {
+        if (src && mainImageId === articleToEdit.mainImageId) showMainImagePreview(src);
+      });
+    } else if (articleToEdit.mainImage) {
       showMainImage(articleToEdit.mainImage);
     }
 
@@ -2279,7 +2754,10 @@ function setupCreatePage() {
       return { error: "見出しを1つ以上作成してください。" };
     }
 
-    const introText = getEditorText(introArea);
+    // 一覧や検索結果の説明に使う文（表や画像の説明は入れない）
+    const introClone = introArea.cloneNode(true);
+    introClone.querySelectorAll(BLOCK_SELECTOR).forEach(block => block.remove());
+    const introText = introClone.textContent.replace(/\u200B/g, "").replace(/\s+/g, " ").trim();
 
     return {
       article: {
@@ -2289,7 +2767,8 @@ function setupCreatePage() {
         overview: overviewInput.value.trim(),
         parent,
         infobox: [], // 情報テンプレートは本文の中に入れるようになったため空にする
-        mainImage: mainImageData,
+        mainImageId,
+        mainImage: undefined, // 以前の形式の画像は使わない
         body: introText,
         intro: introText,
         introHtml: getCleanEditorHtml(introArea),
@@ -2300,6 +2779,7 @@ function setupCreatePage() {
 
   // タイトルを変えたとき、他の記事のリンクや親記事も新しいタイトルにする
   function renameReferences(list, oldTitle, newTitle) {
+    const before = list.map(article => JSON.stringify(article));
     const pattern = createLinkPattern(oldTitle, "g");
     const replaceLinks = text =>
       typeof text === "string"
@@ -2329,6 +2809,9 @@ function setupCreatePage() {
         });
       });
     });
+
+    // 中身が変わった記事だけ返す
+    return list.filter((article, index) => JSON.stringify(article) !== before[index]);
   }
 
 
@@ -2336,43 +2819,76 @@ function setupCreatePage() {
   // 保存
   // ==============================
 
-  function saveFromForm(isDraft) {
-    const result = collectFormData(isDraft);
+  let saving = false;
 
-    if (result.error) {
-      showMessage(result.error, true);
-      if (result.focus) result.focus.focus();
+  function setSaving(value) {
+    saving = value;
+    submitButton.disabled = value;
+    saveDraftButton.disabled = value;
+  }
+
+  async function saveFromForm(isDraft) {
+    if (saving) return;
+
+    // まず入力内容を確認する
+    const check = collectFormData(isDraft);
+
+    if (check.error) {
+      showMessage(check.error, true);
+      if (check.focus) check.focus.focus();
       return;
     }
 
-    const now = Date.now();
-    const list = loadArticles();
-    const index = articleToEdit
-      ? list.findIndex(article => article.title === articleToEdit.title)
-      : -1;
+    setSaving(true);
+    showMessage("保存しています…", false);
 
-    const data = { ...result.article, draft: isDraft, updatedAt: now };
-
-    if (index !== -1) {
-      // 編集中の記事を上書き
-      list[index] = { ...list[index], ...data };
-
-      if (data.title !== articleToEdit.title) {
-        renameReferences(list, articleToEdit.title, data.title);
-      }
-    } else {
-      // 新しい記事
-      data.createdAt = now;
-      list.push(data);
-    }
+    let data;
 
     try {
-      saveArticles(list);
+      // 新しく入れた画像をアップロードする
+      for (const area of createForm.querySelectorAll(".rich-editor")) {
+        await uploadPendingImages(area);
+      }
+
+      if (mainImageData) {
+        mainImageId = await store.uploadImage(await fitImageDataUrl(mainImageData));
+        mainImageData = "";
+      }
+
+      const result = collectFormData(isDraft);
+      const now = Date.now();
+      data = { ...result.article, draft: isDraft, updatedAt: now };
+
+      if (articleToEdit) {
+        // 編集中の記事を上書き
+        const updated = { ...articleToEdit, ...data };
+        await store.updateArticle(updated);
+
+        // タイトルを変えたら、他の記事のリンクも直す
+        if (data.title !== articleToEdit.title) {
+          const others = loadArticles().filter(article => article.id !== articleToEdit.id);
+          const changed = renameReferences(others, articleToEdit.title, data.title);
+
+          if (changed.length > 0) {
+            await store.updateArticles(changed);
+          }
+        }
+
+        // 使わなくなった画像を消す
+        const usedIds = collectImageIds(updated);
+        const unusedIds = [...collectImageIds(articleToEdit)].filter(id => !usedIds.has(id));
+
+        if (unusedIds.length > 0) {
+          await store.deleteImages(unusedIds).catch(() => {});
+        }
+      } else {
+        // 新しい記事
+        data.createdAt = now;
+        await store.createArticle(data);
+      }
     } catch (error) {
-      showMessage(
-        "保存できませんでした。画像を小さくするか、枚数を減らしてください。",
-        true
-      );
+      showMessage("保存できませんでした：" + error.message, true);
+      setSaving(false);
       return;
     }
 
