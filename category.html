@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>分類 - 奴らWiki</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="site-header-top">
+      <a href="index.html" class="logo">奴らWiki</a>
+      <a href="search.html" class="header-search-button" aria-label="記事を検索" title="記事を検索">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <line x1="15.4" y1="15.4" x2="21" y2="21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </a>
+    </div>
+    <div class="subtitle">奴らを中心とする世界の百科事典</div>
+  </header>
+
+  <nav class="navigation">
+    <a href="index.html">メインページ</a>
+    <a href="category.html">分類</a>
+    <a href="#" class="random-article-link">ランダムな記事</a>
+    <a href="create.html">記事を作成</a>
+  </nav>
+
+  <main>
+    <section>
+      <h1 id="category-title">分類</h1>
+      <p id="category-description"></p>
+
+      <div id="category-articles"></div>
+
+      <p hidden>
+        <a id="category-create-link" href="create.html"></a>
+      </p>
+
+      <p><a href="category.html">← 分類の一覧に戻る</a></p>
+    </section>
+
+    <footer>
+      <p>奴らWiki — オリジナル世界設定Wiki</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

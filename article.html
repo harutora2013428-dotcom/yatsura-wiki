@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>奴らWiki</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="site-header-top">
+      <a href="index.html" class="logo">奴らWiki</a>
+      <a href="search.html" class="header-search-button" aria-label="記事を検索" title="記事を検索">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <line x1="15.4" y1="15.4" x2="21" y2="21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </a>
+    </div>
+    <div class="subtitle">奴らを中心とする世界の百科事典</div>
+  </header>
+
+  <nav class="navigation">
+    <a href="index.html">メインページ</a>
+    <a href="category.html">分類</a>
+    <a href="#" class="random-article-link">ランダムな記事</a>
+    <a href="create.html">記事を作成</a>
+  </nav>
+
+  <main>
+    <!-- パンくずリスト（親記事があるときだけ表示） -->
+    <nav id="breadcrumb" class="breadcrumb" hidden></nav>
+
+    <div class="article-heading">
+      <!-- 記事名と、その右に読み方 -->
+      <div class="article-title-row">
+        <h1 id="article-title"></h1>
+        <span id="article-reading" class="article-reading" hidden></span>
+      </div>
+
+      <!-- 概要（タイトルの下に薄く表示） -->
+      <p id="article-summary" class="article-summary" hidden></p>
+
+      <!-- 分類 -->
+      <p id="article-meta" class="article-meta-line" hidden></p>
+
+      <div class="article-tabs">
+        <span>記事</span>
+        <a id="edit-link" href="#" hidden>編集</a>
+        <a id="delete-link" href="#" class="danger-link" hidden>削除</a>
+      </div>
+    </div>
+
+    <div id="draft-banner" class="draft-banner" hidden>
+      この記事は<strong>下書き</strong>です。検索や記事一覧には表示されません。
+      <a id="draft-edit-link" href="#">続きを書く →</a>
+    </div>
+
+    <div id="main-image-container" class="article-main-image" hidden>
+      <img id="article-main-image" alt="">
+    </div>
+
+    <!-- 導入文 -->
+    <div class="article-note"></div>
+
+    <div class="toc">
+      <h3>目次</h3>
+      <ol></ol>
+    </div>
+
+    <!-- ここに見出しが自動で入ります -->
+
+    <section id="related" class="related-section">
+      <h2>関連項目</h2>
+      <div id="related-content"></div>
+    </section>
+
+    <footer>
+      <p>奴らWiki — オリジナル世界設定Wiki</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

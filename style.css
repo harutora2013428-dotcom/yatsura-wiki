@@ -1,0 +1,1432 @@
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f8f9fa;
+  color: #202122;
+  font-family: Arial, "Noto Sans JP", sans-serif;
+  line-height: 1.7;
+}
+
+.site-header {
+  background: #ffffff;
+  border-bottom: 1px solid #a7d7f9;
+  padding: 24px 5%;
+}
+
+.logo {
+  font-family: serif;
+  font-size: 32px;
+  font-weight: bold;
+}
+
+.subtitle {
+  color: #54595d;
+  font-size: 14px;
+}
+
+.navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  padding: 12px 5%;
+  background: #ffffff;
+  border-bottom: 1px solid #c8ccd1;
+}
+
+a {
+  color: #0645ad;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+main {
+  max-width: 1000px;
+  margin: 24px auto;
+  padding: 0 20px;
+}
+
+section {
+  margin-bottom: 28px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #c8ccd1;
+}
+
+h1, h2 {
+  font-family: serif;
+  font-weight: normal;
+  border-bottom: 1px solid #a2a9b1;
+  padding-bottom: 8px;
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 28px;
+}
+
+h2 {
+  font-size: 22px;
+}
+
+.article-list {
+  padding: 12px;
+  border: 1px solid #eaecf0;
+}
+
+.article-list a {
+  font-size: 18px;
+}
+
+footer {
+  padding: 20px 0;
+  color: #54595d;
+  font-size: 13px;
+  border-top: 1px solid #a2a9b1;
+}
+
+
+.article-heading {
+  border-bottom: 1px solid #a2a9b1;
+  margin-bottom: 16px;
+}
+
+.article-heading h1 {
+  border: none;
+  margin-bottom: 8px;
+}
+
+.article-tabs {
+  display: flex;
+  gap: 20px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+.article-tabs span:first-child {
+  border-bottom: 2px solid #202122;
+  padding-bottom: 6px;
+}
+
+.article-note {
+  font-size: 13px;
+  color: #54595d;
+}
+
+.infobox {
+  float: right;
+  width: 280px;
+  max-width: 48%;
+  margin: 0 0 20px 20px;
+  border: 1px solid #a2a9b1;
+  background: #f8f9fa;
+}
+
+.infobox h3 {
+  margin: 0;
+  padding: 10px;
+  text-align: center;
+  background: #eaecf0;
+  font-size: 19px;
+}
+
+.infobox table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.infobox th,
+.infobox td {
+  padding: 8px;
+  border-top: 1px solid #c8ccd1;
+  text-align: left;
+  font-size: 14px;
+}
+
+.infobox th {
+  width: 35%;
+  background: #eaecf0;
+}
+
+.toc {
+  display: table;
+  min-width: 220px;
+  max-width: 100%;
+  margin: 24px 0;
+  padding: 12px 24px;
+  border: 1px solid #a2a9b1;
+  background: #f8f9fa;
+}
+
+.toc h3 {
+  margin: 0 0 8px;
+  text-align: center;
+}
+
+.toc ol {
+  margin: 0;
+  padding-left: 24px;
+}
+
+section[id] {
+  scroll-margin-top: 12px;
+}
+
+@media (max-width: 500px) {
+  .infobox {
+    float: none;
+    width: 100%;
+    max-width: 100%;
+    margin: 20px 0;
+  }
+}
+
+
+.wiki-search {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0;
+}
+
+.wiki-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #a2a9b1;
+  font-size: 16px;
+}
+
+.wiki-search button {
+  padding: 10px 18px;
+  border: 1px solid #a2a9b1;
+  background: #eaecf0;
+  cursor: pointer;
+}
+
+.wiki-search button:hover {
+  background: #dfe3e8;
+}
+
+#search-results {
+  margin-top: 12px;
+}
+
+.search-result {
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid #c8ccd1;
+  background: #ffffff;
+}
+
+.search-result p {
+  margin-bottom: 0;
+  font-size: 14px;
+  color: #54595d;
+}
+
+
+#create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #c8ccd1;
+}
+
+#create-form label {
+  font-weight: bold;
+  margin-top: 8px;
+}
+
+#create-form input,
+#create-form select,
+#create-form textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #a2a9b1;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #202122;
+  font: inherit;
+}
+
+#create-form textarea {
+  resize: vertical;
+}
+
+#create-form button {
+  align-self: flex-start;
+  padding: 10px 20px;
+  margin-top: 12px;
+  border: 1px solid #a2a9b1;
+  background: #eaecf0;
+  color: #202122;
+  cursor: pointer;
+}
+
+#create-form button:hover {
+  background: #dfe3e8;
+}
+
+#create-message {
+  color: #14804a;
+  font-weight: bold;
+}
+
+
+#edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #c8ccd1;
+}
+
+#edit-form label {
+  font-weight: bold;
+  margin-top: 8px;
+}
+
+#edit-form input,
+#edit-form select,
+#edit-form textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #a2a9b1;
+  background: #ffffff;
+  color: #202122;
+  font: inherit;
+}
+
+#edit-form textarea {
+  resize: vertical;
+}
+
+#edit-form button {
+  align-self: flex-start;
+  padding: 10px 20px;
+  margin-top: 12px;
+  border: 1px solid #a2a9b1;
+  background: #eaecf0;
+  cursor: pointer;
+}
+
+#edit-form button:hover {
+  background: #dfe3e8;
+}
+
+#edit-message {
+  color: #14804a;
+  font-weight: bold;
+}
+
+
+.missing-link {
+  color: #ba0000;
+}
+
+.missing-link:hover {
+  color: #8b0000;
+  text-decoration: underline;
+}
+
+
+.wiki-section {
+  border-bottom: 1px solid #c8ccd1;
+  margin: 0;
+  background: #fff;
+}
+
+.wiki-section summary {
+  padding: 18px 12px;
+  font-size: 1.5rem;
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.wiki-section summary:hover {
+  background: #f8f9fa;
+}
+
+.wiki-section-content {
+  padding: 0 18px 18px;
+  line-height: 1.8;
+}
+
+
+.article-section-editor {
+  border: 1px solid #a2a9b1;
+  border-radius: 6px;
+  padding: 16px;
+  margin: 16px 0;
+  background: #f8f9fa;
+}
+
+.article-section-editor label {
+  display: block;
+  margin-top: 12px;
+  font-weight: bold;
+}
+
+.article-section-editor input,
+.article-section-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 6px;
+}
+
+#add-section-button {
+  margin: 8px 0 20px;
+  background: #f8f9fa;
+  color: #202122;
+  border: 1px solid #a2a9b1;
+}
+
+
+/* 本文の入力欄 */
+.rich-editor {
+  min-height: 200px;
+  padding: 12px;
+  border: 1px solid #aaa;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #222222;
+  font-size: 16px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  outline: none;
+}
+
+/* 入力欄をタップしたとき */
+.rich-editor:focus {
+  border-color: #2878d0;
+}
+
+/* 入力前の案内文 */
+.rich-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #999999;
+  pointer-events: none;
+}
+
+/* 本文内の画像 */
+.rich-editor img {
+  max-width: 100%;
+  height: auto;
+}
+
+
+/* 記事本文を読みやすくする */
+.article-note {
+  font-size: 18px;
+  line-height: 1.9;
+}
+
+.wiki-section-content {
+  font-size: 18px;
+  line-height: 1.9;
+}
+
+.wiki-section-content p {
+  font-size: inherit;
+  line-height: inherit;
+  margin: 0 0 1em;
+}
+
+/* 本文中の画像 */
+.article-note img,
+.wiki-section-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+
+/* メイン画像の編集欄 */
+.main-image-editor {
+  margin: 24px 0;
+}
+
+.main-image-preview-area {
+  min-height: 140px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px dashed #aab4c0;
+  border-radius: 10px;
+  background: #f5f8fc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#main-image-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+#main-image-placeholder {
+  color: #77808c;
+  text-align: center;
+}
+
+.main-image-select-button {
+  display: block;
+  padding: 12px;
+  text-align: center;
+  color: white;
+  background: #1689e8;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#remove-main-image {
+  margin-top: 10px;
+}
+
+.image-help {
+  color: #77808c;
+  font-size: 13px;
+}
+
+
+/* 記事のメイン画像 */
+.article-main-image {
+  margin: 16px 0;
+  text-align: center;
+}
+
+.article-main-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 400px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+
+
+/* 情報テンプレートの編集欄 */
+.infobox-editor {
+  margin: 24px 0;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.infobox-editor h2 {
+  margin-top: 0;
+}
+
+.infobox-item {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.infobox-item input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.remove-infobox-item {
+  padding: 8px;
+  color: #c62828;
+}
+
+#add-infobox-item {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  color: #1676c5;
+  background: #e8f3ff;
+  border: 1px solid #b6d9ff;
+  border-radius: 8px;
+}
+
+@media (max-width: 480px) {
+  .infobox-item {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .remove-infobox-item {
+    grid-column: 1 / -1;
+  }
+}
+
+
+/* 見出しごとの情報テンプレート */
+.section-infobox-table {
+  width: 100%;
+  max-width: 420px;
+  margin: 16px 0 24px;
+  border: 1px solid #a2a9b1;
+  border-collapse: collapse;
+  background: #f8f9fa;
+}
+
+.section-infobox-table th,
+.section-infobox-table td {
+  padding: 8px;
+  border: 1px solid #c8ccd1;
+  text-align: left;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.section-infobox-table th {
+  width: 35%;
+  background: #eaecf0;
+  font-weight: bold;
+}
+
+/* 見出しごとの情報テンプレートの編集欄 */
+.section-infobox-editor {
+  margin: 24px 0;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.section-infobox-editor h3 {
+  margin-top: 0;
+}
+
+.section-infobox-items .infobox-item {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.section-infobox-items input {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.remove-section-infobox-item {
+  padding: 8px;
+  color: #c62828;
+}
+
+.add-section-infobox-item {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  color: #1676c5;
+  background: #e8f3ff;
+  border: 1px solid #b6d9ff;
+  border-radius: 8px;
+}
+
+@media (max-width: 480px) {
+  .section-infobox-items .infobox-item {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .remove-section-infobox-item {
+    grid-column: 1 / -1;
+  }
+}
+
+
+/* 情報テンプレート：入力欄の見切れを修正 */
+#create-form .infobox-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  width: 100%;
+}
+
+#create-form .infobox-item input,
+#create-form .section-infobox-items .infobox-item input {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100%;
+  padding: 8px !important;
+  font-size: 14px !important;
+  box-sizing: border-box;
+}
+
+#create-form .infobox-item button {
+  font-size: 14px !important;
+  padding: 8px !important;
+  margin-top: 0 !important;
+}
+
+/* スマホでは入力欄を縦並びにする */
+@media (max-width: 600px) {
+  #create-form .infobox-item,
+  #create-form .section-infobox-items .infobox-item {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px;
+  }
+
+  #create-form .infobox-item input,
+  #create-form .section-infobox-items .infobox-item input {
+    width: 100% !important;
+    font-size: 14px !important;
+    padding: 10px !important;
+  }
+
+  #create-form .infobox-item button {
+    width: 100% !important;
+    margin: 0 !important;
+  }
+}
+
+
+
+/* ==============================
+   追加した機能のスタイル
+   ============================== */
+
+/* hidden 属性をつけた要素は必ず隠す */
+[hidden] {
+  display: none !important;
+}
+
+/* パンくずリスト */
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #54595d;
+}
+
+.breadcrumb-separator {
+  color: #a2a9b1;
+}
+
+/* 記事の概要 */
+.article-summary {
+  margin: -4px 0 8px;
+  color: #72777d;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* 下書きのお知らせ */
+.draft-banner {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 1px solid #fc3;
+  background: #fef6e7;
+  font-size: 14px;
+}
+
+/* 削除リンク */
+.danger-link {
+  color: #d33;
+}
+
+/* 関連項目 */
+.related-section {
+  clear: both;
+  margin-top: 28px;
+}
+
+.related-section h3 {
+  margin: 16px 0 4px;
+  font-size: 16px;
+}
+
+.related-section ul {
+  margin: 0;
+  padding-left: 24px;
+}
+
+/* 一覧の読み方・説明 */
+.reading-label {
+  margin-left: 4px;
+  color: #54595d;
+  font-size: 14px;
+}
+
+.search-result .article-meta {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #72777d;
+}
+
+.section-help {
+  color: #54595d;
+  font-size: 14px;
+}
+
+/* 下書きの「続きを書く」ボタン */
+.draft-edit-button {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 12px;
+  border: 1px solid #a2a9b1;
+  background: #f8f9fa;
+  font-size: 14px;
+}
+
+/* 分類の一覧 */
+.category-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 6px 20px;
+  padding-left: 20px;
+}
+
+.category-count {
+  color: #72777d;
+  font-size: 14px;
+}
+
+/* リンクの書き方の説明 */
+.wiki-link-help {
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border: 1px solid #a7d7f9;
+  background: #eaf3ff;
+  font-size: 14px;
+}
+
+.wiki-link-help code {
+  padding: 1px 4px;
+  background: #ffffff;
+  border: 1px solid #c8ccd1;
+}
+
+/* 見出しの削除ボタン */
+.section-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.section-editor-header label {
+  margin-top: 0 !important;
+}
+
+#create-form .remove-section-button {
+  margin: 0;
+  padding: 4px 10px;
+  color: #d33;
+  background: #ffffff;
+  font-size: 13px;
+}
+
+/* 公開・下書きボタン */
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#create-form #publish-button {
+  color: #ffffff;
+  background: #36c;
+  border-color: #36c;
+}
+
+#create-form #publish-button:hover {
+  background: #2a4b8d;
+}
+
+/* 保存時のメッセージ */
+#create-message.error {
+  color: #d33;
+}
+
+
+/* ==============================
+   ヘッダーの検索ボタン
+   ============================== */
+
+.site-header-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.site-header .logo {
+  color: #202122;
+  text-decoration: none;
+}
+
+.header-search-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #202122;
+}
+
+.header-search-button:hover,
+.header-search-button:active {
+  background: #eaecf0;
+  text-decoration: none;
+}
+
+
+/* ==============================
+   検索画面
+   ============================== */
+
+body.search-page {
+  background: #ffffff;
+}
+
+.search-page-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #eaecf0;
+  border-bottom: 1px solid #c8ccd1;
+}
+
+.search-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  color: #202122;
+  border-radius: 50%;
+}
+
+.search-back:hover {
+  background: #dfe3e8;
+}
+
+#search-page-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid #36c;
+  border-radius: 2px;
+  font-size: 18px;
+  background: #ffffff;
+  color: #202122;
+  outline: none;
+}
+
+.search-page-heading {
+  margin: 0;
+  padding: 12px 16px 4px;
+  color: #72777d;
+  font-size: 14px;
+}
+
+.search-page-heading:empty {
+  display: none;
+}
+
+.search-page-results {
+  max-width: 900px;
+}
+
+.search-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  color: #202122;
+  border-bottom: 1px solid #eaecf0;
+}
+
+.search-item:hover,
+.search-item:active {
+  background: #f8f9fa;
+  text-decoration: none;
+}
+
+.search-item-thumbnail {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid #c8ccd1;
+  border-radius: 2px;
+  background: #f8f9fa;
+}
+
+.search-item-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.search-item-thumbnail.no-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #72777d;
+}
+
+.search-item-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.search-item-title {
+  font-size: 18px;
+  font-weight: bold;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-item-description {
+  color: #54595d;
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-create-link {
+  display: block;
+  padding: 16px;
+}
+
+
+/* ==============================
+   文字の大きさ・画像の配置
+   ============================== */
+
+/* 文字の「標準」の大きさ（文字サイズはこれの何倍かで保存される） */
+.rich-editor {
+  --wiki-base-size: 16px;
+}
+
+.article-note,
+.wiki-section-content {
+  --wiki-base-size: 18px;
+}
+
+/* 本文の中の画像 */
+.wiki-image {
+  display: block;
+  max-width: 100%;
+  margin: 12px 0;
+}
+
+.wiki-image img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+.wiki-image[data-align="center"] {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 左・右に寄せると文字が横に回り込む */
+.wiki-image[data-align="left"] {
+  float: left;
+  margin: 4px 16px 8px 0;
+}
+
+.wiki-image[data-align="right"] {
+  float: right;
+  margin: 4px 0 8px 16px;
+}
+
+.wiki-image figcaption {
+  margin-top: 4px;
+  color: #54595d;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* 回り込みが下の内容にはみ出さないようにする */
+.rich-editor::after,
+.article-note::after,
+.wiki-section-content::after {
+  content: "";
+  display: block;
+  clear: both;
+}
+
+/* ---------- 編集画面のツールバー ---------- */
+
+.editor-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px;
+  background: #f8f9fa;
+  border: 1px solid #aaa;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+}
+
+.editor-toolbar + .rich-editor {
+  border-radius: 0 0 6px 6px;
+}
+
+.toolbar-group {
+  display: flex;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.toolbar-label {
+  margin-right: 2px;
+  color: #54595d;
+  font-size: 13px;
+}
+
+#create-form .editor-toolbar button {
+  align-self: auto;
+  flex-shrink: 0;
+  min-width: 32px;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 5px;
+  line-height: 1;
+  background: #ffffff;
+  border: 1px solid #a2a9b1;
+  border-radius: 4px;
+}
+
+#create-form .editor-toolbar button:active {
+  background: #eaecf0;
+}
+
+#create-form .editor-toolbar .insert-image-button {
+  color: #ffffff;
+  background: #36c;
+  border-color: #36c;
+  font-size: 14px;
+}
+
+/* ---------- 編集画面の画像 ---------- */
+
+.rich-editor .wiki-image {
+  cursor: pointer;
+}
+
+.rich-editor .wiki-image.is-selected img {
+  outline: 3px solid #36c;
+  outline-offset: 2px;
+}
+
+.rich-editor figcaption {
+  cursor: text;
+  outline: none;
+  border-bottom: 1px dashed #c8ccd1;
+}
+
+.rich-editor figcaption:empty::before {
+  content: attr(data-placeholder);
+  color: #a2a9b1;
+}
+
+/* 移動先を選んでいるとき */
+body.image-moving .rich-editor {
+  cursor: crosshair;
+  background: #f0f6ff;
+  outline: 2px dashed #36c;
+}
+
+body.image-moving .wiki-image.is-selected {
+  opacity: 0.4;
+}
+
+/* ---------- 画像の編集パネル（画面の下） ---------- */
+
+.image-edit-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: #ffffff;
+  border-top: 1px solid #a2a9b1;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
+}
+
+body.image-panel-open {
+  padding-bottom: 190px;
+}
+
+.panel-inner {
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+.panel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+}
+
+.panel-label {
+  width: 3.5em;
+  flex-shrink: 0;
+  color: #54595d;
+  font-size: 14px;
+}
+
+.panel-buttons {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.image-edit-panel button {
+  flex: 1;
+  min-height: 40px;
+  padding: 6px 10px;
+  color: #202122;
+  background: #f8f9fa;
+  border: 1px solid #a2a9b1;
+  border-radius: 6px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.image-edit-panel button.active {
+  color: #ffffff;
+  background: #36c;
+  border-color: #36c;
+}
+
+.panel-width {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-width-value {
+  width: 3em;
+  text-align: right;
+  font-size: 14px;
+}
+
+.image-edit-panel .panel-delete {
+  color: #d33;
+}
+
+.image-edit-panel .panel-done {
+  color: #ffffff;
+  background: #36c;
+  border-color: #36c;
+}
+
+.panel-moving {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  font-weight: bold;
+}
+
+.panel-moving span {
+  flex: 1;
+}
+
+.panel-moving button {
+  flex: 0 0 auto !important;
+}
+
+.image-edit-panel.moving .panel-main {
+  display: none;
+}
+
+.image-edit-panel.moving .panel-moving {
+  display: flex;
+}
+
+
+/* ==============================
+   情報テンプレート（本文の中の表）
+   ============================== */
+
+/* 記事名の下の「読み・分類」 */
+.article-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  color: #72777d;
+  font-size: 13px;
+}
+
+.wiki-infobox {
+  max-width: 100%;
+  margin: 12px 0;
+  border: 1px solid #a2a9b1;
+  background: #f8f9fa;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.wiki-infobox[data-align="center"] {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.wiki-infobox[data-align="left"] {
+  float: left;
+  margin: 4px 16px 8px 0;
+}
+
+.wiki-infobox[data-align="right"] {
+  float: right;
+  margin: 4px 0 8px 16px;
+}
+
+.wiki-infobox-title {
+  padding: 8px;
+  background: #eaecf0;
+  font-size: 16px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.wiki-infobox-title:empty {
+  display: none;
+}
+
+.wiki-infobox table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.wiki-infobox th,
+.wiki-infobox td {
+  padding: 6px 8px;
+  border-top: 1px solid #c8ccd1;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.wiki-infobox th {
+  width: 38%;
+  background: #eaecf0;
+}
+
+/* 編集画面の表 */
+.rich-editor .wiki-infobox {
+  cursor: pointer;
+  white-space: normal;
+}
+
+.rich-editor .wiki-infobox.is-selected {
+  outline: 3px solid #36c;
+  outline-offset: 2px;
+}
+
+.rich-editor .wiki-infobox-title:empty {
+  display: block;
+}
+
+.rich-editor .wiki-infobox [contenteditable="true"] {
+  min-height: 1.5em;
+  cursor: text;
+  outline: none;
+}
+
+.rich-editor .wiki-infobox [contenteditable="true"]:focus {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px #36c;
+}
+
+.rich-editor .wiki-infobox [data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  color: #a2a9b1;
+  font-weight: normal;
+}
+
+body.image-moving .wiki-infobox.is-selected {
+  opacity: 0.4;
+}
+
+/* ツールバーの［＋表］ */
+#create-form .editor-toolbar .insert-table-button {
+  color: #ffffff;
+  background: #14866d;
+  border-color: #14866d;
+  font-size: 14px;
+}
+
+/* パネルの「項目」の行は表のときだけ出す */
+.image-edit-panel .panel-table-row {
+  display: none;
+}
+
+.image-edit-panel.is-table .panel-table-row {
+  display: flex;
+}
+
+.image-edit-panel .panel-table-row button {
+  font-size: 14px;
+}
+
+body.image-panel-open {
+  padding-bottom: 240px;
+}
+
+
+/* 記事名の右の読み方 */
+.article-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+}
+
+.article-title-row h1 {
+  margin-bottom: 8px;
+}
+
+.article-reading {
+  color: #72777d;
+  font-size: 15px;
+}

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>記事のバックアップ - 奴らWiki</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!--
+    このページは、以前の奴らWiki（記事がブラウザの中に保存されていたころ）から
+    記事を取り出すためのものです。
+    今まで奴らWikiを見ていたのと同じ場所・同じアプリでこのページを開いてください。
+  -->
+
+  <main>
+    <section>
+      <h1>記事のバックアップ</h1>
+      <p id="export-count">読み込み中…</p>
+
+      <p>
+        <button type="button" id="download-button" class="upload-button">ファイルに保存</button>
+      </p>
+      <p>
+        <button type="button" id="copy-button" class="upload-button">内容をコピー</button>
+      </p>
+      <p id="export-status" class="upload-status"></p>
+
+      <p class="section-help">
+        保存したファイル（またはコピーした内容）を、新しい奴らWikiのメインページにある
+        「以前の記事を取り込む」で読み込んでください。
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const KEY = "yatsuraWikiArticles";
+    const data = localStorage.getItem(KEY) || "[]";
+    const status = document.getElementById("export-status");
+
+    let list = [];
+    try {
+      list = JSON.parse(data);
+    } catch (error) {
+      list = [];
+    }
+
+    document.getElementById("export-count").textContent =
+      Array.isArray(list) && list.length > 0
+        ? "このブラウザに " + list.length + " 件の記事が保存されています。"
+        : "このブラウザには記事が保存されていません。今まで奴らWikiを見ていたのと同じ場所でこのページを開いてください。";
+
+    document.getElementById("download-button").addEventListener("click", () => {
+      const blob = new Blob([data], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "yatsura-wiki-backup.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      status.textContent = "保存しました（ダウンロードフォルダを確認してください）。";
+    });
+
+    document.getElementById("copy-button").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(data);
+      } catch (error) {
+        // コピーの機能が使えない場合は、昔ながらの方法でコピーする
+        const box = document.createElement("textarea");
+        box.value = data;
+        document.body.appendChild(box);
+        box.select();
+        document.execCommand("copy");
+        box.remove();
+      }
+      status.textContent = "コピーしました。";
+    });
+  </script>
+</body>
+</html>

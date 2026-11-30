@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>記事を作成 - 奴らWiki</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="site-header-top">
+      <a href="index.html" class="logo">奴らWiki</a>
+      <a href="search.html" class="header-search-button" aria-label="記事を検索" title="記事を検索">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <line x1="15.4" y1="15.4" x2="21" y2="21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </a>
+    </div>
+    <div class="subtitle">奴らを中心とする世界の百科事典</div>
+  </header>
+
+  <nav class="navigation">
+    <a href="index.html">メインページ</a>
+    <a href="category.html">分類</a>
+    <a href="#" class="random-article-link">ランダムな記事</a>
+    <a href="create.html">記事を作成</a>
+  </nav>
+
+  <main>
+    <h1>新しい記事を作成</h1>
+
+    <p>
+      奴らの世界に関する新しい記事を作成します。
+    </p>
+
+    <div class="wiki-link-help">
+      <strong>リンクの書き方</strong><br>
+      本文や情報欄に <code>[[記事名]]</code> と書くと、その記事へのリンクになります。<br>
+      <code>[[記事名|表示する文字]]</code> と書くと、表示する文字を変えられます。<br>
+      まだない記事へのリンクは<span class="missing-link">赤色</span>になり、押すと作成画面が開きます。
+      <br><br>
+      <strong>文字の大きさ・画像</strong><br>
+      文字を選んで［小］〜［巨大］を押すと大きさが変わります。文字を選ばずに押すと、そのあと入力する文字の大きさが変わります。<br>
+      画像を押すと、配置（左・中央・右）、大きさ、移動、削除ができます。
+      <br><br>
+      <strong>情報テンプレート（表）</strong><br>
+      入れたい位置をタップして［＋表］を押すと、そこに表が入ります。項目名と内容は表の中に直接入力できます。<br>
+      表を押すと、画像と同じように配置・大きさ・移動・削除と、項目の追加・削除ができます。
+    </div>
+
+    <form id="create-form">
+      <label for="title-input">記事タイトル</label>
+      <input
+        type="text"
+        id="title-input"
+        placeholder="例：おとこ王国"
+        required
+      >
+
+      <label for="reading-input">読み方</label>
+      <input
+        type="text"
+        id="reading-input"
+        placeholder="例：おとこおうこく"
+      >
+
+      <label for="category-input">分類</label>
+      <!-- 選択肢は script.js の CATEGORIES から自動で作られます -->
+      <select id="category-input"></select>
+
+      <label for="overview-input">概要</label>
+      <input
+        type="text"
+        id="overview-input"
+        maxlength="30"
+        placeholder="例：神奥星にある王国（30字以内）"
+      >
+      <p class="image-help">
+        記事名の下に小さく表示されます。30字以内で短く書いてください。
+      </p>
+
+      <label for="parent-input">親記事タイトル（任意）</label>
+      <input
+        type="text"
+        id="parent-input"
+        list="parent-options"
+        placeholder="例：おとこ星"
+      >
+      <datalist id="parent-options"></datalist>
+      <p class="image-help">
+        親記事を入れると、記事の上に「おとこ星 › おとこ王国」のような道しるべが表示されます。
+      </p>
+
+      <div class="main-image-editor">
+        <label for="main-image-input">メイン画像（任意）</label>
+
+        <div class="main-image-preview-area">
+          <img
+            id="main-image-preview"
+            alt="メイン画像のプレビュー"
+            style="display:none;"
+          >
+          <p id="main-image-placeholder">
+            まだ画像が選択されていません
+          </p>
+        </div>
+
+        <label for="main-image-input" class="main-image-select-button">
+          ＋ 画像を選択
+        </label>
+
+        <input
+          type="file"
+          id="main-image-input"
+          accept="image/*"
+          hidden
+        >
+
+        <button
+          type="button"
+          id="remove-main-image"
+          style="display:none;"
+        >
+          画像を削除
+        </button>
+
+        <p class="image-help">
+          スマホ内の画像を選択できます。画像は1MB以下を推奨します。
+        </p>
+      </div>
+
+      <div class="intro-editor article-section-editor">
+        <label for="intro-input">導入文</label>
+
+        <!-- ツールバーは script.js で自動で作られます -->
+        <div class="editor-toolbar"></div>
+
+        <div
+          id="intro-input"
+          class="rich-editor"
+          contenteditable="true"
+          data-placeholder="記事の最初に表示する文章を入力してください。"
+        ></div>
+
+        <input
+          type="file"
+          class="image-file-input"
+          accept="image/*"
+          hidden
+        >
+      </div>
+
+      <!-- 見出しは script.js で自動で作られます -->
+      <div id="sections-container"></div>
+
+      <button type="button" id="add-section-button">＋見出しを追加</button>
+
+      <div class="form-actions">
+        <button type="submit" id="publish-button">記事を公開</button>
+        <button type="button" id="save-draft-button">下書き保存</button>
+      </div>
+    </form>
+
+    <p id="create-message" class="form-message"></p>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

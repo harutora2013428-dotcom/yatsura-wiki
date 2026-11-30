@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>奴らWiki</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="site-header-top">
+      <a href="index.html" class="logo">奴らWiki</a>
+      <a href="search.html" class="header-search-button" aria-label="記事を検索" title="記事を検索">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <line x1="15.4" y1="15.4" x2="21" y2="21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </a>
+    </div>
+    <div class="subtitle">奴らを中心とする世界の百科事典</div>
+  </header>
+
+  <nav class="navigation">
+    <a href="index.html">メインページ</a>
+    <a href="category.html">分類</a>
+    <a href="#" class="random-article-link">ランダムな記事</a>
+    <a href="create.html">記事を作成</a>
+  </nav>
+
+  <main>
+    <section class="welcome">
+      <h1>奴らWikiへようこそ</h1>
+      <p>
+        奴らの世界に関する情報をまとめるWikiです。
+        主にキャラクター、神奥星など、
+        奴らに関連する様々な情報を記録しています。
+      </p>
+
+      <div class="article-count">
+        現在、<strong id="article-count">0</strong>個の記事があります。
+      </div>
+    </section>
+
+
+    <section id="recent">
+      <h2>最近更新された記事</h2>
+      <div id="recent-articles"></div>
+    </section>
+
+    <section id="draft-section" hidden>
+      <h2>下書き</h2>
+      <p class="section-help">まだ公開していない記事です。検索や一覧には表示されません。</p>
+      <div id="draft-articles"></div>
+    </section>
+
+    <section id="categories">
+      <h2>分類</h2>
+      <ul id="category-list" class="category-list"></ul>
+    </section>
+
+    <section id="create-article">
+      <h2>記事の作成</h2>
+      <p>新しい人物、組織、地理、用語などの記事を作成できます。</p>
+      <p>
+        <a href="create.html">新しい記事を作成する →</a>
+      </p>
+    </section>
+
+    <footer>
+      <p>奴らWiki — オリジナル世界設定Wiki</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

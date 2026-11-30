@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>検索 - 奴らWiki</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="search-page">
+
+  <!-- 検索バー -->
+  <div class="search-page-bar">
+    <a href="index.html" id="search-back" class="search-back" aria-label="戻る">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+        <path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z" fill="currentColor"/>
+      </svg>
+    </a>
+
+    <input
+      type="search"
+      id="search-page-input"
+      placeholder="奴らWiki内を検索"
+      autocomplete="off"
+      enterkeyhint="search"
+    >
+  </div>
+
+  <!-- 検索結果 -->
+  <p id="search-page-heading" class="search-page-heading"></p>
+  <div id="search-page-results" class="search-page-results"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
