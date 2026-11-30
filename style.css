@@ -1498,3 +1498,9 @@ body.image-panel-open {
   color: #72777d;
   font-size: 14px;
 }
+
+/* 読み込み中の画像の場所を確保しておく（表示がガタガタ動かないように） */
+img[data-image-id]:not([src]) {
+  min-height: 120px;
+  background: #eaecf0;
+}

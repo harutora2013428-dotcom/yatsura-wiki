@@ -52,13 +52,32 @@ function loadArticles() {
 }
 
 // 保存した画像（data-image-id）を読み込んで表示する
+// 画面に近づいた画像だけ読み込む（閉じている見出しの中の画像は、開くまで読み込まない）
+function showStoredImage(image) {
+  store.getImage(image.dataset.imageId).then(src => {
+    if (src) image.src = src;
+  });
+}
+
+const imageObserver = "IntersectionObserver" in window
+  ? new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        imageObserver.unobserve(entry.target);
+        showStoredImage(entry.target);
+      });
+    }, { rootMargin: "600px 0px" })
+  : null;
+
 function loadImagesIn(root) {
   root.querySelectorAll("img[data-image-id]").forEach(image => {
     if (image.getAttribute("src")) return;
 
-    store.getImage(image.dataset.imageId).then(src => {
-      if (src) image.src = src;
-    });
+    if (imageObserver) {
+      imageObserver.observe(image);
+    } else {
+      showStoredImage(image);
+    }
   });
 }
 
@@ -191,22 +210,36 @@ async function startWiki() {
     return false;
   }
 
+  // ログイン状態の確認と記事の読み込みを同時に進める
+  let userPromise;
+  let articlesPromise;
+
   try {
-    await store.init();
+    userPromise = store.init();
+    articlesPromise = store.fetchArticles();
   } catch (error) {
     showNotice("Firebase に接続できませんでした：" + error.message, true);
     return false;
   }
 
-  renderLoginButton();
+  const [userResult, articlesResult] = await Promise.allSettled([
+    userPromise,
+    articlesPromise
+  ]);
 
-  try {
-    articleCache = await store.fetchArticles();
-  } catch (error) {
-    showNotice("記事を読み込めませんでした：" + error.message, true);
+  if (userResult.status === "rejected") {
+    showNotice("Firebase に接続できませんでした：" + userResult.reason.message, true);
     return false;
   }
 
+  renderLoginButton();
+
+  if (articlesResult.status === "rejected") {
+    showNotice("記事を読み込めませんでした：" + articlesResult.reason.message, true);
+    return false;
+  }
+
+  articleCache = articlesResult.value;
   return true;
 }
 
@@ -1700,7 +1733,7 @@ function setupCreatePage() {
     mainImageInput.value = "";
     if (!file) return;
 
-    readImageFile(file, 1600)
+    readImageFile(file, 1200)
       .then(showMainImage)
       .catch(error => alert(error.message));
   });
@@ -1847,7 +1880,7 @@ function setupCreatePage() {
   }
 
   // 画像ファイルを読み込み、大きすぎる場合は自動で縮小する
-  function readImageFile(file, maxSize = 1280) {
+  function readImageFile(file, maxSize = 1024) {
     return new Promise((resolve, reject) => {
       if (!file.type.startsWith("image/")) {
         reject(new Error("画像ファイルを選択してください。"));
@@ -1903,7 +1936,7 @@ function setupCreatePage() {
           fitImageDataUrl(
             isPng
               ? canvas.toDataURL("image/webp", 0.9)
-              : canvas.toDataURL("image/jpeg", 0.85)
+              : canvas.toDataURL("image/jpeg", 0.8)
           ).then(resolve, reject);
         };
 

@@ -7,6 +7,7 @@ import { firebaseConfig } from "./firebase-config.js";
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 
+// 記事の読み書きには、軽量版（lite）の Firestore を使う（読み込みが約4分の1）
 import {
   initializeFirestore,
   collection,
@@ -20,7 +21,7 @@ import {
   where,
   writeBatch,
   connectFirestoreEmulator
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js";
 
 import {
   getAuth,
@@ -44,9 +45,11 @@ export const isConfigured = Boolean(
 let db = null;
 let auth = null;
 let user = null;
+let userReady = null;
 
 // 最初に1回呼ぶ（ログイン状態が分かるまで待つ）
-export async function init() {
+// 公開された記事の読み込みは、ログイン状態の確認と同時に始められる
+export function init() {
   const app = initializeApp(firebaseConfig);
 
   // 値が undefined の項目があっても保存できるようにする
@@ -59,14 +62,15 @@ export async function init() {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
   }
 
-  user = await new Promise(resolve => {
+  userReady = new Promise(resolve => {
     const stop = onAuthStateChanged(auth, current => {
       stop();
+      user = current;
       resolve(current);
     });
   });
 
-  return user;
+  return userReady;
 }
 
 // 今ログインしている人（いなければ null）
@@ -101,29 +105,25 @@ export async function signOut() {
 }
 
 // 記事を全部読み込む（公開された記事＋自分の下書き）
+// 公開された記事の読み込みと、ログイン状態の確認・下書きの読み込みを同時に進める
 export async function fetchArticles() {
-  const published = await getDocs(
+  const toList = snapshot =>
+    snapshot.docs.map(item => ({ ...item.data(), id: item.id }));
+
+  const publishedPromise = getDocs(
     query(collection(db, ARTICLES), where("draft", "==", false))
-  );
+  ).then(toList);
 
-  const list = published.docs.map(snapshot => ({
-    ...snapshot.data(),
-    id: snapshot.id
-  }));
+  const draftsPromise = userReady.then(current => {
+    if (!current) return [];
 
-  if (user) {
-    const mine = await getDocs(
-      query(collection(db, ARTICLES), where("ownerId", "==", user.uid))
-    );
+    return getDocs(
+      query(collection(db, ARTICLES), where("ownerId", "==", current.uid))
+    ).then(snapshot => toList(snapshot).filter(article => article.draft));
+  });
 
-    mine.docs.forEach(snapshot => {
-      if (snapshot.data().draft) {
-        list.push({ ...snapshot.data(), id: snapshot.id });
-      }
-    });
-  }
-
-  return list;
+  const [published, drafts] = await Promise.all([publishedPromise, draftsPromise]);
+  return [...published, ...drafts];
 }
 
 // 保存用に id を取り除く（id は保存場所の名前として別に持つ）
@@ -173,20 +173,57 @@ export async function uploadImage(dataUrl) {
   });
 
   imageCache.set(reference.id, Promise.resolve(dataUrl));
+  saveImageLocally(reference.id, dataUrl);
   return reference.id;
 }
 
-// 画像を読み込む（同じ画像は1回だけ読み込む）
+// 画像を読み込む
+// ・同じページの中では1回だけ読み込む
+// ・一度読み込んだ画像はスマホ（ブラウザ）に保存して、次からはそこから出す
+//   （画像は一度保存したら書き換えないので、古い画像が出ることはない）
 const imageCache = new Map();
+const IMAGE_CACHE_NAME = "yatsura-wiki-images-v1";
+
+function imageCacheKey(id) {
+  return location.origin + "/__yatsura-image__/" + encodeURIComponent(id);
+}
+
+async function readSavedImage(id) {
+  try {
+    if (!("caches" in window)) return "";
+    const cache = await caches.open(IMAGE_CACHE_NAME);
+    const saved = await cache.match(imageCacheKey(id));
+    return saved ? await saved.text() : "";
+  } catch (error) {
+    return "";
+  }
+}
+
+async function saveImageLocally(id, data) {
+  try {
+    if (!data || !("caches" in window)) return;
+    const cache = await caches.open(IMAGE_CACHE_NAME);
+    await cache.put(imageCacheKey(id), new Response(data));
+  } catch (error) {
+    // 保存できなくても表示には困らない
+  }
+}
 
 export function getImage(id) {
   if (!imageCache.has(id)) {
-    imageCache.set(
-      id,
-      getDoc(doc(db, IMAGES, id))
-        .then(snapshot => (snapshot.exists() ? snapshot.data().data : ""))
-        .catch(() => "")
-    );
+    imageCache.set(id, (async () => {
+      const saved = await readSavedImage(id);
+      if (saved) return saved;
+
+      try {
+        const snapshot = await getDoc(doc(db, IMAGES, id));
+        const data = snapshot.exists() ? snapshot.data().data : "";
+        saveImageLocally(id, data);
+        return data;
+      } catch (error) {
+        return "";
+      }
+    })());
   }
 
   return imageCache.get(id);
