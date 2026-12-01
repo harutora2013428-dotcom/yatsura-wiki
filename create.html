@@ -36,13 +36,12 @@
   </nav>
 
   <main>
-    <h1>新しい記事を作成</h1>
+    <!-- 見出しと説明は、新しい記事か編集かが分かってから表示する -->
+    <h1 id="create-heading" hidden></h1>
 
-    <p>
-      奴らの世界に関する新しい記事を作成します。
-    </p>
+    <p id="create-lead" hidden></p>
 
-    <div class="wiki-link-help">
+    <div class="wiki-link-help" hidden>
       <strong>リンクの書き方</strong><br>
       本文や情報欄に <code>[[記事名]]</code> と書くと、その記事へのリンクになります。<br>
       <code>[[記事名|表示する文字]]</code> と書くと、表示する文字を変えられます。<br>

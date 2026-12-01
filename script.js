@@ -1685,6 +1685,20 @@ if (document.getElementById("create-form")) {
 function setupCreatePage() {
   const createForm = document.getElementById("create-form");
 
+  // 新しい記事か編集かで、見出しと説明を変える（読み込みが終わってから表示する）
+  const isEditMode = new URLSearchParams(location.search).has("edit");
+  const heading = document.getElementById("create-heading");
+  const lead = document.getElementById("create-lead");
+
+  heading.textContent = isEditMode ? "記事を編集" : "新しい記事を作成";
+  lead.textContent = isEditMode
+    ? "記事の内容を変更します。"
+    : "奴らの世界に関する新しい記事を作成します。";
+  heading.hidden = false;
+  lead.hidden = false;
+
+  if (isEditMode) document.title = "記事を編集 - 奴らWiki";
+
   // 記事を書くにはログインが必要
   if (!wikiReady || !store.currentUser()) {
     createForm.hidden = true;
@@ -1711,6 +1725,7 @@ function setupCreatePage() {
   }
 
   createForm.hidden = false;
+  document.querySelector(".wiki-link-help").hidden = false;
 
   const urlParams = new URLSearchParams(location.search);
   const editTitle = urlParams.get("edit");
@@ -2339,6 +2354,7 @@ function setupCreatePage() {
       <div class="panel-row panel-actions">
         <button type="button" class="panel-move">移動</button>
         <button type="button" class="panel-delete">削除</button>
+        <button type="button" class="panel-write-below">↓下に書く</button>
         <button type="button" class="panel-done">完了</button>
       </div>
     </div>
@@ -2479,6 +2495,44 @@ function setupCreatePage() {
   blockPanel.querySelector(".panel-move").addEventListener("click", startMoving);
   blockPanel.querySelector(".panel-cancel-move").addEventListener("click", stopMoving);
   blockPanel.querySelector(".panel-done").addEventListener("click", deselectBlock);
+
+  // 画像・表のすぐ下の行にカーソルを置いて、続きを書けるようにする
+  function isEmptyLine(node) {
+    if (!node) return false;
+    if (node.nodeType === Node.TEXT_NODE) return !node.textContent.replace(/\u200B/g, "").trim();
+    return node.nodeName === "DIV" && !node.textContent.replace(/\u200B/g, "").trim() &&
+      !node.querySelector("img, " + BLOCK_SELECTOR);
+  }
+
+  function writeBelowBlock(block) {
+    const area = block.closest(".rich-editor");
+    let line = block.nextSibling;
+
+    // すぐ下に空の行がなければ作る
+    if (!isEmptyLine(line) || line.nodeType === Node.TEXT_NODE) {
+      if (line && line.nodeType === Node.TEXT_NODE && isEmptyLine(line)) line.remove();
+      line = document.createElement("div");
+      line.appendChild(document.createElement("br"));
+      block.after(line);
+    }
+
+    deselectBlock();
+    area.focus();
+
+    const range = document.createRange();
+    range.setStart(line, 0);
+    range.collapse(true);
+
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    line.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  blockPanel.querySelector(".panel-write-below").addEventListener("click", () => {
+    if (selectedBlock) writeBelowBlock(selectedBlock);
+  });
 
   blockPanel.querySelector(".panel-add-row").addEventListener("click", () => {
     if (!selectedBlock) return;
@@ -2649,7 +2703,11 @@ function setupCreatePage() {
     editor.innerHTML = `
       <div class="section-editor-header">
         <label>見出し名</label>
-        <button type="button" class="remove-section-button">この見出しを削除</button>
+        <div class="section-editor-buttons">
+          <button type="button" class="move-section-up" title="この見出しを上へ移動">↑</button>
+          <button type="button" class="move-section-down" title="この見出しを下へ移動">↓</button>
+          <button type="button" class="remove-section-button">この見出しを削除</button>
+        </div>
       </div>
       <input type="text" class="section-title" placeholder="例：歴史">
 
@@ -2692,8 +2750,33 @@ function setupCreatePage() {
     return editor;
   }
 
-  // 見出しの削除ボタン
+  // 見出しの移動・削除ボタン
   sectionsContainer.addEventListener("click", event => {
+    const moveUp = event.target.closest(".move-section-up");
+    const moveDown = event.target.closest(".move-section-down");
+
+    if (moveUp || moveDown) {
+      const editor = event.target.closest(".article-section-editor");
+      const neighbor = moveUp
+        ? editor.previousElementSibling
+        : editor.nextElementSibling;
+
+      if (!neighbor) return; // いちばん上（下）なのでこれ以上動かせない
+
+      if (moveUp) {
+        neighbor.before(editor);
+      } else {
+        neighbor.after(editor);
+      }
+
+      // 動かした見出しが分かるように、少し光らせて画面の中に表示する
+      editor.classList.remove("just-moved");
+      void editor.offsetWidth;
+      editor.classList.add("just-moved");
+      editor.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     const removeSectionButton = event.target.closest(".remove-section-button");
 
     if (removeSectionButton) {
@@ -2727,8 +2810,7 @@ function setupCreatePage() {
   }
 
   if (articleToEdit) {
-    document.querySelector("main h1").textContent =
-      articleToEdit.draft ? "下書きを編集" : "記事を編集";
+    heading.textContent = articleToEdit.draft ? "下書きを編集" : "記事を編集";
     document.title = "記事を編集 - 奴らWiki";
 
     titleInput.value = articleToEdit.title || "";
