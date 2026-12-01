@@ -561,7 +561,92 @@ function renderCategoryLinks(listElement, articleList) {
 // 起動（記事を読み込み終わるまで、ここから下の処理は待つ）
 // ==============================
 
+// 保存のあとに「戻って、その場所を新しいページに置き換える」ように頼まれていたら、すぐ移る
+// （記事のタイトルを変えたとき、古いタイトルのページに戻らないようにするため）
+try {
+  const goTo = sessionStorage.getItem("yatsuraWikiGoTo");
+  sessionStorage.removeItem("yatsuraWikiGoTo");
+
+  if (goTo && new URL(goTo, location.href).href !== location.href) {
+    location.replace(goTo);
+    await new Promise(() => {}); // 移るまでここで止める
+  }
+} catch (error) {
+  // 何もしない
+}
+
 const wikiReady = await startWiki();
+
+// 戻るボタンで前のページに戻ったとき、スマホに残っていた古い表示ではなく、
+// 最新の記事を読み込み直して表示する
+window.addEventListener("pageshow", event => {
+  if (event.persisted) location.reload();
+});
+
+// 次のページで1回だけ出すお知らせ
+function setNextNotice(text) {
+  try {
+    sessionStorage.setItem("yatsuraWikiNotice", text);
+  } catch (error) {
+    // 保存できなくても困らない
+  }
+}
+
+function takeNextNotice() {
+  try {
+    const text = sessionStorage.getItem("yatsuraWikiNotice");
+    sessionStorage.removeItem("yatsuraWikiNotice");
+    return text;
+  } catch (error) {
+    return null;
+  }
+}
+
+// 保存・削除のあとにページを移る
+// ・移り先が「1つ前のページ」なら、戻る（編集画面が履歴に残らない）
+// ・そうでなければ、今のページ（編集画面など）を履歴から消して移る
+function samePage(a, b) {
+  const page = url => (url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);
+  return (
+    a.origin === b.origin &&
+    page(a) === page(b) &&
+    decodeURIComponent(a.search) === decodeURIComponent(b.search)
+  );
+}
+
+// previousUrl：1つ前のページがこれなら、そこに戻って新しいページに置き換える
+//              （タイトルを変えたときの、古いタイトルの記事ページ）
+function leaveAfterSave(targetUrl, previousUrl) {
+  const target = new URL(targetUrl, location.href);
+
+  try {
+    const from = document.referrer ? new URL(document.referrer) : null;
+
+    if (from && history.length > 1) {
+      if (samePage(from, target)) {
+        history.back();
+        return;
+      }
+
+      if (previousUrl && samePage(from, new URL(previousUrl, location.href))) {
+        sessionStorage.setItem("yatsuraWikiGoTo", target.href);
+        history.back();
+        return;
+      }
+    }
+  } catch (error) {
+    // うまく判定できなければ下の方法で移る
+  }
+
+  location.replace(target.href);
+}
+
+// 前のページから引き継いだお知らせを出す
+const nextNotice = takeNextNotice();
+
+if (nextNotice) {
+  showNotice(nextNotice, false);
+}
 
 document.querySelectorAll(".loading-message").forEach(element => element.remove());
 
@@ -1067,7 +1152,7 @@ async function deleteArticle(article) {
   }
 
   alert("「" + title + "」を削除しました。");
-  location.href = "index.html";
+  leaveAfterSave("index.html");
 }
 
 
@@ -2926,10 +3011,16 @@ function setupCreatePage() {
     }
 
     if (isDraft) {
-      // 下書きは編集画面のまま続きを書けるようにする
-      location.href = editUrl(data.title) + "&saved=draft";
+      // 下書きを保存したらメインページに戻る
+      setNextNotice(
+        "下書き「" + data.title + "」を保存しました。続きは下の「下書き」から書けます。"
+      );
+      leaveAfterSave("index.html");
     } else {
-      location.href = articleUrl(data.title);
+      leaveAfterSave(
+        articleUrl(data.title),
+        articleToEdit ? articleUrl(articleToEdit.title) : null
+      );
     }
   }
 
