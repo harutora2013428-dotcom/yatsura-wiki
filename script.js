@@ -2706,7 +2706,7 @@ function setupCreatePage() {
         <div class="section-editor-buttons">
           <button type="button" class="move-section-up" title="この見出しを上へ移動">↑</button>
           <button type="button" class="move-section-down" title="この見出しを下へ移動">↓</button>
-          <button type="button" class="remove-section-button">この見出しを削除</button>
+          <button type="button" class="remove-section-button" title="この見出しを削除">削除</button>
         </div>
       </div>
       <input type="text" class="section-title" placeholder="例：歴史">
@@ -2756,6 +2756,7 @@ function setupCreatePage() {
     const moveDown = event.target.closest(".move-section-down");
 
     if (moveUp || moveDown) {
+      (moveUp || moveDown).blur();
       const editor = event.target.closest(".article-section-editor");
       const neighbor = moveUp
         ? editor.previousElementSibling

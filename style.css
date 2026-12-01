@@ -1572,3 +1572,70 @@ img[data-image-id]:not([src]) {
   min-height: 120px;
   background: #eaecf0;
 }
+
+
+/* 見出し名・移動・削除を1行に収める */
+.section-editor-header {
+  flex-wrap: nowrap;
+}
+
+.section-editor-header label {
+  white-space: nowrap;
+}
+
+.section-editor-buttons {
+  flex-shrink: 0;
+}
+
+#create-form .remove-section-button,
+#create-form .move-section-up,
+#create-form .move-section-down {
+  white-space: nowrap;
+  min-height: 36px;
+}
+
+/* スマホで押したあとにボタンが薄い色のまま残らないようにする */
+#create-form button,
+.image-edit-panel button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#create-form .move-section-up:hover,
+#create-form .move-section-down:hover,
+#create-form .remove-section-button:hover,
+#create-form .move-section-up:focus,
+#create-form .move-section-down:focus,
+#create-form .remove-section-button:focus {
+  background: #ffffff;
+  outline: none;
+}
+
+/* 押している間だけ、少し色を変える */
+#create-form .move-section-up:active,
+#create-form .move-section-down:active,
+#create-form .remove-section-button:active {
+  background: #eaecf0;
+}
+
+/* 指で操作する画面では、ボタンにカーソルを乗せたときの色を付けない */
+@media (hover: none) {
+  #create-form button:hover {
+    background: #eaecf0;
+  }
+
+  #create-form .editor-toolbar button:hover {
+    background: #ffffff;
+  }
+
+  #create-form .editor-toolbar .insert-image-button:hover {
+    background: #36c;
+  }
+
+  #create-form .editor-toolbar .insert-table-button:hover {
+    background: #14866d;
+  }
+
+  #create-form #publish-button:hover {
+    background: #36c;
+  }
+}
