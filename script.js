@@ -579,8 +579,38 @@ const wikiReady = await startWiki();
 
 // 戻るボタンで前のページに戻ったとき、スマホに残っていた古い表示ではなく、
 // 最新の記事を読み込み直して表示する
+// ・記事を保存・削除したあとに戻ってきたときだけ、最新の記事を読み込み直す
+// ・それ以外は、スマホに残っている前の画面（スクロール位置や開いた見出し）をそのまま出す
+const pageLoadedAt = Date.now();
+
+function markDataChanged() {
+  try {
+    sessionStorage.setItem("yatsuraWikiChangedAt", String(Date.now()));
+  } catch (error) {
+    // 何もしない
+  }
+}
+
 window.addEventListener("pageshow", event => {
-  if (event.persisted) location.reload();
+  if (!event.persisted) return;
+
+  let changedAt = 0;
+
+  try {
+    changedAt = Number(sessionStorage.getItem("yatsuraWikiChangedAt") || 0);
+  } catch (error) {
+    // 何もしない
+  }
+
+  if (changedAt > pageLoadedAt) {
+    // 読み込み直したあとも、前に見ていた状態に戻す
+    try {
+      sessionStorage.setItem("yatsuraWikiRestore", "1");
+    } catch (error) {
+      // 何もしない
+    }
+    location.reload();
+  }
 });
 
 // 次のページで1回だけ出すお知らせ
@@ -1139,6 +1169,7 @@ async function deleteArticle(article) {
 
   try {
     await store.deleteArticle(article.id);
+    markDataChanged();
   } catch (error) {
     alert("削除できませんでした：" + error.message);
     return;
@@ -1385,6 +1416,8 @@ function legacySectionHtml(section) {
 }
 
 async function uploadLocalArticles(localArticles, status) {
+  markDataChanged();
+
   const existingTitles = new Set(loadArticles().map(article => article.title));
   const skipped = [];
   let done = 0;
@@ -3093,6 +3126,8 @@ function setupCreatePage() {
       return;
     }
 
+    markDataChanged();
+
     if (isDraft) {
       // 下書きを保存したらメインページに戻る
       setNextNotice(
@@ -3115,4 +3150,98 @@ function setupCreatePage() {
   saveDraftButton.addEventListener("click", () => {
     saveFromForm(true);
   });
+}
+
+
+// ==============================
+// 戻ってきたときに、前に見ていた状態に戻す
+// （スクロール位置・開いていた見出し・検索していた言葉）
+// ==============================
+
+const pageStateKey = "yatsuraWikiPageState:" + location.pathname + location.search;
+
+// スクロール位置はこのプログラムで戻す（記事を読み込んでから戻すため）
+if ("scrollRestoration" in history) {
+  history.scrollRestoration = "manual";
+}
+
+function savePageState() {
+  const state = {
+    scrollY: window.scrollY,
+    open: [...document.querySelectorAll("details.wiki-section[open]")].map(item => item.id),
+    search: searchPageInput ? searchPageInput.value : null
+  };
+
+  try {
+    sessionStorage.setItem(pageStateKey, JSON.stringify(state));
+  } catch (error) {
+    // 保存できなくても困らない
+  }
+}
+
+window.addEventListener("pagehide", savePageState);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") savePageState();
+});
+
+function restorePageState() {
+  let state = null;
+
+  try {
+    state = JSON.parse(sessionStorage.getItem(pageStateKey) || "null");
+  } catch (error) {
+    state = null;
+  }
+
+  if (!state) return;
+
+  // 開いていた見出しを開く
+  (state.open || []).forEach(id => {
+    const section = document.getElementById(id);
+    if (section && section.tagName === "DETAILS") section.open = true;
+  });
+
+  // 検索していた言葉と結果を戻す（キーボードは出さない）
+  if (searchPageInput && state.search && !searchPageInput.value) {
+    searchPageInput.value = state.search;
+    searchPageInput.dispatchEvent(new Event("input"));
+    searchPageInput.blur();
+  }
+
+  // スクロール位置を戻す
+  // 画像が読み込まれると高さが変わるので、少しあとにもう一度合わせる（自分で動かしたらやめる）
+  const scrollY = state.scrollY || 0;
+  let touched = false;
+  const stop = () => {
+    touched = true;
+  };
+
+  window.addEventListener("touchstart", stop, { once: true, passive: true });
+  window.addEventListener("wheel", stop, { once: true, passive: true });
+
+  window.scrollTo(0, scrollY);
+
+  [200, 700, 1500].forEach(delay => {
+    setTimeout(() => {
+      if (!touched) window.scrollTo(0, scrollY);
+    }, delay);
+  });
+}
+
+let restoreRequested = false;
+
+try {
+  restoreRequested = sessionStorage.getItem("yatsuraWikiRestore") === "1";
+  sessionStorage.removeItem("yatsuraWikiRestore");
+} catch (error) {
+  restoreRequested = false;
+}
+
+const navigationEntry = performance.getEntriesByType
+  ? performance.getEntriesByType("navigation")[0]
+  : null;
+
+if (restoreRequested || (navigationEntry && navigationEntry.type === "back_forward")) {
+  restorePageState();
 }
