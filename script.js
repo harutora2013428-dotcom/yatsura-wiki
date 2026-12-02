@@ -54,6 +54,8 @@ function loadArticles() {
 // 保存した画像（data-image-id）を読み込んで表示する
 // 画面に近づいた画像だけ読み込む（閉じている見出しの中の画像は、開くまで読み込まない）
 function showStoredImage(image) {
+  if (!image.dataset.imageId) return;
+
   store.getImage(image.dataset.imageId).then(src => {
     if (src) image.src = src;
   });
@@ -762,6 +764,10 @@ function renderArticlePage() {
     editLink.href = editUrl(article.title);
     editLink.hidden = false;
     deleteLink.hidden = false;
+
+    const copyLink = document.getElementById("copy-link");
+    copyLink.href = "create.html?copy=" + encodeURIComponent(article.title);
+    copyLink.hidden = false;
 
     deleteLink.addEventListener("click", event => {
       event.preventDefault();
@@ -1719,18 +1725,29 @@ function setupCreatePage() {
   const createForm = document.getElementById("create-form");
 
   // 新しい記事か編集かで、見出しと説明を変える（読み込みが終わってから表示する）
-  const isEditMode = new URLSearchParams(location.search).has("edit");
+  const pageParams = new URLSearchParams(location.search);
+  const isEditMode = pageParams.has("edit");
+  const isCopyMode = !isEditMode && pageParams.has("copy");
   const heading = document.getElementById("create-heading");
   const lead = document.getElementById("create-lead");
 
-  heading.textContent = isEditMode ? "記事を編集" : "新しい記事を作成";
-  lead.textContent = isEditMode
-    ? "記事の内容を変更します。"
-    : "奴らの世界に関する新しい記事を作成します。";
+  if (isEditMode) {
+    heading.textContent = "記事を編集";
+    lead.textContent = "記事の内容を変更します。";
+    document.title = "記事を編集 - 奴らWiki";
+  } else if (isCopyMode) {
+    heading.textContent = "記事をコピーして作成";
+    lead.textContent =
+      "「" + pageParams.get("copy") + "」の内容をもとに、新しい記事を作ります。" +
+      "タイトルを入れて、変えたいところを書き換えてください。（元の記事は変わりません）";
+    document.title = "記事をコピーして作成 - 奴らWiki";
+  } else {
+    heading.textContent = "新しい記事を作成";
+    lead.textContent = "奴らの世界に関する新しい記事を作成します。";
+  }
+
   heading.hidden = false;
   lead.hidden = false;
-
-  if (isEditMode) document.title = "記事を編集 - 奴らWiki";
 
   // 記事を書くにはログインが必要
   if (!wikiReady || !store.currentUser()) {
@@ -1765,6 +1782,13 @@ function setupCreatePage() {
 
   const allArticles = loadArticles();
   const articleToEdit = editTitle ? findArticle(editTitle, allArticles) : null;
+
+  // コピーして作るときの、元の記事
+  const copyTitle = urlParams.get("copy");
+  const articleToCopy = !editTitle && copyTitle ? findArticle(copyTitle, allArticles) : null;
+
+  // コピーした画像の準備が終わるまで保存を待つため
+  let copyReady = Promise.resolve();
 
   const titleInput = document.getElementById("title-input");
   const readingInput = document.getElementById("reading-input");
@@ -2653,6 +2677,26 @@ function setupCreatePage() {
 
   setupRichEditor(document.querySelector(".intro-editor"));
 
+  // 表のマスや画像の説明の中で「すべて選択」（Ctrl+A）をしたら、そのマスの文字だけを選ぶ
+  // （本文全体が選ばれて、表ごと消えてしまうのを防ぐ）
+  document.addEventListener("keydown", event => {
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "a") return;
+
+    const box = event.target.closest &&
+      event.target.closest(".wiki-infobox [contenteditable='true'], figcaption[contenteditable='true']");
+
+    if (!box) return;
+
+    event.preventDefault();
+
+    const range = document.createRange();
+    range.selectNodeContents(box);
+
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+
   // 保存用のHTMLを作る（編集用の部品を取り除く）
   function getCleanEditorHtml(area) {
     const clone = area.cloneNode(true);
@@ -2843,46 +2887,79 @@ function setupCreatePage() {
     alert("編集する記事が見つかりません。新しい記事として作成します。");
   }
 
-  if (articleToEdit) {
-    heading.textContent = articleToEdit.draft ? "下書きを編集" : "記事を編集";
-    document.title = "記事を編集 - 奴らWiki";
+  // 記事の内容を入力欄に入れる（編集するとき・コピーするとき）
+  function fillForm(source) {
+    titleInput.value = source.title || "";
+    readingInput.value = source.reading || "";
+    overviewInput.value = source.overview || "";
+    parentInput.value = source.parent || "";
 
-    titleInput.value = articleToEdit.title || "";
-    readingInput.value = articleToEdit.reading || "";
-    overviewInput.value = articleToEdit.overview || "";
-    parentInput.value = articleToEdit.parent || "";
-
-    if (articleToEdit.mainImageId) {
-      mainImageId = articleToEdit.mainImageId;
+    if (source.mainImageId) {
+      mainImageId = source.mainImageId;
       store.getImage(mainImageId).then(src => {
-        if (src && mainImageId === articleToEdit.mainImageId) showMainImagePreview(src);
+        if (src && mainImageId === source.mainImageId) showMainImagePreview(src);
       });
-    } else if (articleToEdit.mainImage) {
-      showMainImage(articleToEdit.mainImage);
+    } else if (source.mainImage) {
+      showMainImage(source.mainImage);
     }
 
-    if (articleToEdit.introHtml !== undefined) {
-      introArea.innerHTML = articleToEdit.introHtml;
+    if (source.introHtml !== undefined) {
+      introArea.innerHTML = source.introHtml;
     } else {
-      introArea.textContent = articleToEdit.intro || articleToEdit.body || "";
+      introArea.textContent = source.intro || source.body || "";
     }
 
     // 以前の形式の情報テンプレート（記事全体）は、導入文の先頭に表として移す
-    const oldInfobox = (articleToEdit.infobox || []).filter(item => item.label && item.value);
+    const oldInfobox = (source.infobox || []).filter(item => item.label && item.value);
 
     if (oldInfobox.length > 0) {
-      introArea.prepend(createInfoboxElement(oldInfobox, { title: articleToEdit.title }));
+      introArea.prepend(createInfoboxElement(oldInfobox, { title: source.title }));
     }
 
     prepareEditorContent(introArea);
 
-    (articleToEdit.sections || []).forEach(section => {
+    (source.sections || []).forEach(section => {
       addSectionEditor(section);
     });
 
-    if (articleToEdit.sections === undefined || articleToEdit.sections.length === 0) {
+    if (source.sections === undefined || source.sections.length === 0) {
       addSectionEditor();
     }
+  }
+
+  if (copyTitle && !articleToCopy && !editTitle) {
+    alert("コピーする記事が見つかりません。新しい記事として作成します。");
+  }
+
+  if (articleToCopy) {
+    fillForm(articleToCopy);
+
+    // タイトルと読み方は新しい記事用に空にする
+    titleInput.value = "";
+    readingInput.value = "";
+    titleInput.placeholder = "新しい記事のタイトル（「" + articleToCopy.title + "」とは別の名前）";
+
+    // 画像はコピーとして保存し直す（元の記事を消しても、こちらの画像が消えないように）
+    copyReady = (async () => {
+      for (const image of createForm.querySelectorAll(".rich-editor img[data-image-id]")) {
+        const id = image.dataset.imageId;
+        image.removeAttribute("data-image-id");
+        const src = await store.getImage(id);
+        if (src) image.src = src;
+      }
+
+      if (articleToCopy.mainImageId) {
+        const src = await store.getImage(articleToCopy.mainImageId);
+        if (src) showMainImage(src);
+      }
+    })();
+  }
+
+  if (articleToEdit) {
+    heading.textContent = articleToEdit.draft ? "下書きを編集" : "記事を編集";
+    document.title = "記事を編集 - 奴らWiki";
+
+    fillForm(articleToEdit);
 
     // 公開済みの記事は「下書き保存」を出さない（下書きに戻ってしまうため）
     if (articleToEdit.draft) {
@@ -2896,7 +2973,7 @@ function setupCreatePage() {
       showMessage("下書きを保存しました。", false);
     }
 
-  } else {
+  } else if (!articleToCopy) {
     // 新しい記事：見出しを1つ用意する
     addSectionEditor();
   }
@@ -3079,6 +3156,8 @@ function setupCreatePage() {
     let data;
 
     try {
+      await copyReady;
+
       // 新しく入れた画像をアップロードする
       for (const area of createForm.querySelectorAll(".rich-editor")) {
         await uploadPendingImages(area);
