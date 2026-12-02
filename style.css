@@ -1639,3 +1639,22 @@ img[data-image-id]:not([src]) {
     background: #36c;
   }
 }
+
+
+/* 表の中で選んでいる行 */
+.rich-editor .wiki-infobox tr.is-current-row th,
+.rich-editor .wiki-infobox tr.is-current-row td {
+  background: #eaf3ff;
+}
+
+.image-edit-panel .panel-row-up,
+.image-edit-panel .panel-row-down {
+  flex: 0 0 44px;
+}
+
+/* 大きい文字の行が、上下に空きすぎないようにする */
+.rich-editor span[style*="font-size"],
+.article-note span[style*="font-size"],
+.wiki-section-content span[style*="font-size"] {
+  line-height: 1.35;
+}

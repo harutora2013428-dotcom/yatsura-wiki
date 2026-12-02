@@ -408,6 +408,16 @@ function joinWikiLinksSplitByImages(root) {
   root.normalize();
 }
 
+// 中身が空（または改行だけ）の文字の大きさの設定を取り除く
+// （見えないのに大きい文字の設定だけが残って、行の間が大きく空いてしまうのを防ぐ）
+function tidyFontSpans(root) {
+  root.querySelectorAll("span").forEach(span => {
+    if (span.textContent.replace(/\u200B/g, "").trim() !== "") return;
+    if (span.querySelector("img, figure, .wiki-infobox")) return;
+    span.replaceWith(...span.childNodes);
+  });
+}
+
 // 要素の中の文字にある [[ ]] をすべてリンクにする
 function convertWikiLinksInElement(root) {
   joinWikiLinksSplitByImages(root);
@@ -833,6 +843,7 @@ function renderArticlePage() {
     intro.prepend(createInfoboxElement(oldInfobox, { title: article.title }));
   }
 
+  tidyFontSpans(intro);
   convertWikiLinksInElement(intro);
   loadImagesIn(intro);
 
@@ -909,6 +920,7 @@ function renderSectionBody(section, container) {
       control.remove();
     });
 
+    tidyFontSpans(container);
     convertWikiLinksInElement(container);
     loadImagesIn(container);
     return;
@@ -2177,6 +2189,9 @@ function setupCreatePage() {
       ensureEditableAfter(box);
     });
 
+    // 前に残ってしまった空の文字の大きさの設定を片付ける
+    tidyFontSpans(area);
+
     // 保存してある画像を読み込む
     loadImagesIn(area);
   }
@@ -2407,8 +2422,10 @@ function setupCreatePage() {
       <div class="panel-row panel-table-row">
         <span class="panel-label">項目</span>
         <div class="panel-buttons">
-          <button type="button" class="panel-add-row">＋項目を追加</button>
-          <button type="button" class="panel-remove-row">選んだ行を削除</button>
+          <button type="button" class="panel-add-row">＋項目</button>
+          <button type="button" class="panel-row-up" title="選んだ行を上へ">↑</button>
+          <button type="button" class="panel-row-down" title="選んだ行を下へ">↓</button>
+          <button type="button" class="panel-remove-row">行を削除</button>
         </div>
       </div>
       <div class="panel-row panel-actions">
@@ -2458,13 +2475,43 @@ function setupCreatePage() {
     );
   }
 
-  // 最後に入力していた表の行を覚えておく
+  // 最後にタップした表の行を覚えておく（色を付けて分かるようにする）
   let lastFocusedRow = null;
+
+  function markCurrentRow(row) {
+    document.querySelectorAll(".wiki-infobox .is-current-row").forEach(item => {
+      if (item !== row) item.classList.remove("is-current-row");
+    });
+
+    lastFocusedRow = row;
+    if (row) row.classList.add("is-current-row");
+  }
 
   document.addEventListener("focusin", event => {
     const row = event.target.closest && event.target.closest(".wiki-infobox tr");
-    if (row) lastFocusedRow = row;
+    if (row) markCurrentRow(row);
   });
+
+  // 選んだ行を上下に動かす
+  function moveCurrentRow(direction) {
+    if (!selectedBlock) return;
+
+    const rows = [...selectedBlock.querySelectorAll("tbody tr")];
+    const row = rows.includes(lastFocusedRow) ? lastFocusedRow : null;
+
+    if (!row) {
+      alert("動かしたい行（項目名か内容）をタップしてから押してください。");
+      return;
+    }
+
+    if (direction < 0 && row.previousElementSibling) {
+      row.previousElementSibling.before(row);
+    } else if (direction > 0 && row.nextElementSibling) {
+      row.nextElementSibling.after(row);
+    }
+
+    markCurrentRow(row);
+  }
 
   function selectBlock(figure) {
     if (selectedBlock && selectedBlock !== figure) {
@@ -2487,6 +2534,7 @@ function setupCreatePage() {
     }
 
     selectedBlock = null;
+    markCurrentRow(null);
     blockPanel.hidden = true;
     document.body.classList.remove("image-panel-open");
   }
@@ -2603,6 +2651,9 @@ function setupCreatePage() {
     row.querySelector("th").focus();
   });
 
+  blockPanel.querySelector(".panel-row-up").addEventListener("click", () => moveCurrentRow(-1));
+  blockPanel.querySelector(".panel-row-down").addEventListener("click", () => moveCurrentRow(1));
+
   blockPanel.querySelector(".panel-remove-row").addEventListener("click", () => {
     if (!selectedBlock) return;
 
@@ -2621,7 +2672,7 @@ function setupCreatePage() {
       row.remove();
     }
 
-    lastFocusedRow = null;
+    markCurrentRow(null);
   });
 
   blockPanel.querySelector(".panel-delete").addEventListener("click", () => {
@@ -2762,6 +2813,12 @@ function setupCreatePage() {
       const node = walker.currentNode;
       node.textContent = node.textContent.replace(/\u200B/g, "");
     }
+
+    tidyFontSpans(clone);
+
+    // 表の「選んでいる行」の色は保存しない
+    clone.querySelectorAll(".is-current-row").forEach(row => row.classList.remove("is-current-row"));
+    clone.querySelectorAll("[class='']").forEach(element => element.removeAttribute("class"));
 
     return clone.innerHTML;
   }
