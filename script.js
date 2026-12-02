@@ -1810,9 +1810,12 @@ function setupCreatePage() {
   }
 
   // ---------- 分類の選択肢 ----------
+  // 編集・コピーのときは元の記事の分類、それ以外は分類ページから来たときの分類
   const initialCategory = articleToEdit
     ? articleToEdit.category
-    : urlParams.get("category");
+    : articleToCopy
+      ? articleToCopy.category
+      : urlParams.get("category");
 
   categoryInput.innerHTML = "";
 
