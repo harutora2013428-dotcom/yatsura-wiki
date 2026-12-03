@@ -727,6 +727,19 @@ document.querySelectorAll(".random-article-link").forEach(link => {
 // ==============================
 
 if (document.getElementById("article-title")) {
+  // 読み込んだ記事の中に無ければ、タイトルで直接探してみる
+  // （記事の目次がまだ新しくなっていないときのため）
+  const wantedTitle = new URLSearchParams(location.search).get("name");
+
+  if (wikiReady && wantedTitle && !findArticle(wantedTitle)) {
+    try {
+      const found = await store.findPublishedArticle(wantedTitle);
+      if (found) articleCache.push(found);
+    } catch (error) {
+      // 見つからなければ「記事が見つかりません」と出す
+    }
+  }
+
   renderArticlePage();
 }
 
