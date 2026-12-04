@@ -1658,3 +1658,24 @@ img[data-image-id]:not([src]) {
 .wiki-section-content span[style*="font-size"] {
   line-height: 1.35;
 }
+
+
+/* 読み方は記事名のすぐ近くに。概要とは間をあける */
+.article-title-row {
+  row-gap: 0;
+  margin-bottom: 12px;
+}
+
+.article-title-row h1,
+.article-heading .article-title-row h1 {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.article-reading {
+  line-height: 1.4;
+}
+
+.article-summary {
+  margin: 0 0 6px;
+}

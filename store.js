@@ -219,7 +219,7 @@ const ARTICLE_CACHE_NAME = "yatsura-wiki-articles-v1";
 const DIRTY_KEY = "yatsuraWikiArticlesChangedAt";
 const RECHECK_MS = 30 * 1000;               // この時間以内なら確認を省く
 const MAX_STALE_MS = 7 * 24 * 60 * 60 * 1000; // 1週間以上たっていたら、確認してから表示する
-const FULL_REFRESH_MS = 12 * 60 * 60 * 1000; // 12時間に1回は全部読み直す（念のため）
+const FULL_REFRESH_MS = 3 * 60 * 60 * 1000;  // 3時間に1回は全部読み直す（念のため。後ろで行う）
 const MAX_SINGLE_FETCH = 15;                 // 変わった記事がこれより多ければまとめて読み直す
 
 function indexRef() {
@@ -252,14 +252,16 @@ async function readArticleCache() {
 
 async function writeArticleCache(data) {
   try {
-    if (!("caches" in window)) return;
+    if (!("caches" in window)) return false;
     const cache = await caches.open(ARTICLE_CACHE_NAME);
     await cache.put(
       articleCacheKey(),
       new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } })
     );
+    return true;
   } catch (error) {
     // 保存できなくても、毎回読み込むだけなので困らない
+    return false;
   }
 }
 
@@ -356,10 +358,13 @@ async function syncPublished(cache) {
       id => !cache.items[id] || revOf(cache.items[id]) !== index[id]
     );
 
-    if (changedIds.length > MAX_SINGLE_FETCH) {
+    // 保存してあるのに目次に載っていない記事（古い版で保存された記事など）も確かめる
+    const missingIds = Object.keys(cache.items).filter(id => !(id in index));
+
+    if (changedIds.length + missingIds.length > MAX_SINGLE_FETCH) {
       items = await fetchAllPublished();
       cache.fullAt = now;
-      repairIndex(items, indexDoc);
+      await repairIndex(items, indexDoc);
     } else {
       items = {};
 
@@ -368,7 +373,7 @@ async function syncPublished(cache) {
       });
 
       const fetched = await Promise.all(
-        changedIds.map(id =>
+        [...changedIds, ...missingIds].map(id =>
           getDoc(doc(db, ARTICLES, id))
             .then(snapshot => (snapshot.exists() ? { ...snapshot.data(), id: snapshot.id } : null))
             .catch(() => null)
@@ -378,17 +383,19 @@ async function syncPublished(cache) {
       fetched.forEach(article => {
         if (article && !article.draft) items[article.id] = article;
       });
+
+      // 目次に載っていなかった記事が本当にあったら、目次に足す
+      if (missingIds.some(id => items[id])) {
+        await repairIndex(items, indexDoc);
+      }
     }
   } else {
     // 初めて開いたとき・目次がまだ無いとき・12時間たったときは全部読み込む
     items = await fetchAllPublished();
     cache.fullAt = now;
 
-    if (indexDoc && !indexDoc.complete) {
-      repairIndex(items, indexDoc);
-    } else {
-      readIndexDoc().then(current => repairIndex(items, current));
-    }
+    // 目次を直し終わってから次へ進む（途中で画面を切り替えて中断しないように）
+    await repairIndex(items, indexDoc && !indexDoc.complete ? indexDoc : await readIndexDoc());
   }
 
   return items;
@@ -407,6 +414,21 @@ async function fetchDrafts(uid) {
   return Object.values(snapshotToMap(snapshot));
 }
 
+// 後ろでの確認で記事が変わっていたときに呼ぶ関数
+const updateListeners = [];
+
+export function onArticlesUpdated(callback) {
+  updateListeners.push(callback);
+}
+
+// 記事の一覧の「中身の目印」（どの記事が、どの更新番号か）
+function listSignature(list) {
+  return list
+    .map(article => article.id + ":" + revOf(article) + ":" + (article.draft ? "d" : "p"))
+    .sort()
+    .join("|");
+}
+
 // Firebase と照らし合わせて、スマホに保存してある記事を最新にする
 async function refreshArticles(cache, uid) {
   // 照らし合わせを始めた時刻を記録する（途中で自分が保存した場合に、次で必ず確認するため）
@@ -420,7 +442,14 @@ async function refreshArticles(cache, uid) {
   cache.items = items;
   cache.checkedAt = startedAt;
   if (uid) cache.drafts = { uid, items: drafts };
-  await writeArticleCache(cache);
+
+  // 確認している間に自分で保存・削除していたら、古い内容で上書きしない
+  const latest = await readArticleCache();
+
+  if (!latest || (latest.ownWriteAt || 0) < startedAt) {
+    cache.ownWriteAt = latest ? latest.ownWriteAt : 0;
+    await writeArticleCache(cache);
+  }
 
   return [...Object.values(items), ...drafts];
 }
@@ -442,11 +471,21 @@ export async function fetchArticles() {
   const draftsKnown = !uid || (cache.drafts && cache.drafts.uid === uid);
 
   if (hasCache && !dirty && notTooOld && draftsKnown) {
+    const shown = [...Object.values(cache.items), ...(uid ? cache.drafts.items : [])];
+
     if (now - cache.checkedAt >= RECHECK_MS) {
-      refreshArticles(cache, uid).catch(() => {});
+      const before = listSignature(shown);
+
+      refreshArticles(cache, uid)
+        .then(latest => {
+          if (listSignature(latest) !== before) {
+            updateListeners.forEach(callback => callback());
+          }
+        })
+        .catch(() => {});
     }
 
-    return [...Object.values(cache.items), ...(uid ? cache.drafts.items : [])];
+    return shown;
   }
 
   return refreshArticles(cache, uid);
@@ -467,6 +506,45 @@ export async function findPublishedArticle(title) {
 function toDocumentData(article) {
   const { id, ...data } = article;
   return data;
+}
+
+// 自分で保存・削除した記事を、スマホに保存してある記事にもすぐ反映する
+async function applyToCache(saved, deletedIds = []) {
+  const cache = await readArticleCache();
+
+  // スマホに保存した記事が無いときは、次に開いたときに必ず確認する
+  if (!cache) {
+    markArticlesChanged();
+    return;
+  }
+
+  const uid = user ? user.uid : null;
+  const drafts = cache.drafts && cache.drafts.uid === uid ? cache.drafts.items : null;
+  const removeDraft = id => {
+    if (drafts) cache.drafts.items = cache.drafts.items.filter(item => item.id !== id);
+  };
+
+  saved.forEach(article => {
+    if (article.draft) {
+      delete cache.items[article.id];
+      removeDraft(article.id);
+      if (cache.drafts && cache.drafts.uid === uid) cache.drafts.items.push(article);
+    } else {
+      cache.items[article.id] = article;
+      removeDraft(article.id);
+    }
+  });
+
+  deletedIds.forEach(id => {
+    delete cache.items[id];
+    removeDraft(id);
+  });
+
+  cache.ownWriteAt = Date.now();
+
+  if (!(await writeArticleCache(cache))) {
+    markArticlesChanged();
+  }
 }
 
 // 記事の書き込みと目次の書き換えを、まとめて1回で行う
@@ -490,8 +568,6 @@ async function commitWithIndex(writeArticles, indexPatch) {
     writeArticles(retry);
     await retry.commit();
   }
-
-  markArticlesChanged();
 }
 
 // 新しい記事を保存して、その id を返す
@@ -500,22 +576,28 @@ export async function createArticle(article) {
   const reference = doc(collection(db, ARTICLES));
   const rev = newRev();
 
+  const data = { ...toDocumentData(article), ownerId: user.uid, rev };
+
   await commitWithIndex(
-    batch => batch.set(reference, { ...toDocumentData(article), ownerId: user.uid, rev }),
+    batch => batch.set(reference, data),
     article.draft ? null : { [reference.id]: rev }
   );
 
+  await applyToCache([{ ...data, id: reference.id }]);
   return reference.id;
 }
 
 // 記事を上書き保存する
 export async function updateArticle(article) {
   const rev = newRev();
+  const data = { ...toDocumentData(article), rev };
 
   await commitWithIndex(
-    batch => batch.set(doc(db, ARTICLES, article.id), { ...toDocumentData(article), rev }),
+    batch => batch.set(doc(db, ARTICLES, article.id), data),
     { [article.id]: article.draft ? deleteField() : rev }
   );
+
+  await applyToCache([{ ...data, id: article.id }]);
 }
 
 // 複数の記事をまとめて上書き保存する（タイトル変更でリンクを直すとき）
@@ -533,6 +615,8 @@ export async function updateArticles(list) {
         batch.set(doc(db, ARTICLES, article.id), { ...toDocumentData(article), rev });
       });
     }, patch);
+
+    await applyToCache(part.map(({ article, rev }) => ({ ...article, rev })));
   }
 }
 
@@ -541,6 +625,8 @@ export async function deleteArticle(id) {
     batch => batch.delete(doc(db, ARTICLES, id)),
     { [id]: deleteField() }
   );
+
+  await applyToCache([], [id]);
 }
 
 // 画像を保存して、その id を返す
