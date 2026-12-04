@@ -2008,6 +2008,118 @@ function setupCreatePage() {
   }
 
   // 文字の大きさを変える
+  // ・選んだ範囲の「文字」の部分だけに大きさを付ける（行のまとまりは触らないので、改行が増えない）
+  // ・すでに大きさが付いている文字は、その設定を書き換える（重ねない）
+  // ・選んだ範囲の端が [[ ]] の途中なら、[[ ]] 全体まで広げる（リンクが切れないように）
+  function isFontSpan(node) {
+    return node && node.nodeType === Node.ELEMENT_NODE &&
+      node.tagName === "SPAN" && node.style.fontSize !== "";
+  }
+
+  // 選んだ範囲の端が [[ ]] の途中なら広げる
+  function expandRangeToWikiLinks(range) {
+    const start = range.startContainer;
+
+    if (start.nodeType === Node.TEXT_NODE) {
+      const before = start.textContent.slice(0, range.startOffset);
+      const open = before.lastIndexOf("[[");
+
+      if (open > before.lastIndexOf("]]") && start.textContent.indexOf("]]", open) !== -1) {
+        range.setStart(start, open);
+      }
+    }
+
+    const end = range.endContainer;
+
+    if (end.nodeType === Node.TEXT_NODE) {
+      const before = end.textContent.slice(0, range.endOffset);
+      const open = before.lastIndexOf("[[");
+      const close = end.textContent.indexOf("]]", Math.max(open, 0));
+
+      if (open > before.lastIndexOf("]]") && close !== -1 && close + 2 > range.endOffset) {
+        range.setEnd(end, close + 2);
+      }
+    }
+  }
+
+  // 範囲の中の文字（text node）を、端で切り分けてから集める
+  function collectTextNodesInRange(area, range) {
+    let startNode = range.startContainer;
+    let startOffset = range.startOffset;
+    let endNode = range.endContainer;
+    let endOffset = range.endOffset;
+
+    // 終わりの端で切る（先に終わりを切ると、始まりの位置がずれない）
+    if (endNode.nodeType === Node.TEXT_NODE && endOffset < endNode.textContent.length) {
+      endNode.splitText(endOffset);
+    }
+
+    // 始まりの端で切る
+    if (startNode.nodeType === Node.TEXT_NODE && startOffset > 0) {
+      const rest = startNode.splitText(startOffset);
+      if (endNode === startNode) {
+        endNode = rest;
+        endOffset = endOffset - startOffset;
+      }
+      startNode = rest;
+      startOffset = 0;
+    }
+
+    const exact = document.createRange();
+    exact.setStart(startNode, startOffset);
+    exact.setEnd(endNode, endNode.nodeType === Node.TEXT_NODE ? Math.min(endOffset, endNode.textContent.length) : endOffset);
+
+    const nodes = [];
+    const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.textContent) continue;
+      if (!exact.intersectsNode(node)) continue;
+
+      // 画像の説明や表の中は、その中だけを選んだときだけ対象にする
+      const block = node.parentElement.closest(BLOCK_SELECTOR);
+      if (block && !block.contains(range.commonAncestorContainer)) continue;
+
+      // 範囲の外側にはみ出していないか（端ちょうどの空の部分は除く）
+      const nodeRange = document.createRange();
+      nodeRange.selectNodeContents(node);
+      if (exact.compareBoundaryPoints(Range.START_TO_END, nodeRange) <= 0) continue;
+      if (exact.compareBoundaryPoints(Range.END_TO_START, nodeRange) >= 0) continue;
+
+      nodes.push(node);
+    }
+
+    return nodes;
+  }
+
+  // 同じ大きさのとなり合った設定をまとめ、二重になった設定を片付ける
+  function tidyFontSpansAround(area) {
+    area.querySelectorAll("span").forEach(span => {
+      if (!isFontSpan(span)) return;
+
+      // 中身が「大きさの設定」1つだけなら、外側の設定は要らない
+      if (span.childNodes.length === 1 && isFontSpan(span.firstChild)) {
+        span.replaceWith(span.firstChild);
+      }
+    });
+
+    area.querySelectorAll("span").forEach(span => {
+      if (!span.isConnected || !isFontSpan(span)) return;
+
+      let next = span.nextSibling;
+
+      while (
+        next && isFontSpan(next) &&
+        next.getAttribute("style") === span.getAttribute("style")
+      ) {
+        span.append(...next.childNodes);
+        next.remove();
+        next = span.nextSibling;
+      }
+    });
+  }
+
   function applyFontSize(area, scale) {
     const range = getEditorRange(area);
 
@@ -2016,18 +2128,24 @@ function setupCreatePage() {
       return;
     }
 
-    if (range.cloneContents().querySelector(BLOCK_SELECTOR)) {
-      alert("画像や表を含まないように文字を選んでください。");
-      return;
-    }
-
+    const value = fontSizeValue(scale);
     const selection = window.getSelection();
-    const span = document.createElement("span");
-    span.style.fontSize = fontSizeValue(scale);
 
+    // 文字を選んでいない場合：これから入力する文字の大きさを変える
     if (range.collapsed) {
-      // 文字を選んでいない場合：これから入力する文字の大きさを変える
-      span.textContent = "\u200B"; // 見えない文字（保存時に取り除く）
+      const here = range.startContainer;
+      const parent = here.nodeType === Node.TEXT_NODE ? here.parentElement : here;
+
+      // 押したばかりでまだ何も入力していない場所なら、その設定を書き換える
+      if (isFontSpan(parent) && parent.textContent.replace(/​/g, "") === "") {
+        parent.style.fontSize = value;
+        area.focus();
+        return;
+      }
+
+      const span = document.createElement("span");
+      span.style.fontSize = value;
+      span.textContent = "​"; // 見えない文字（保存時に取り除く）
       range.insertNode(span);
 
       const newRange = document.createRange();
@@ -2035,32 +2153,48 @@ function setupCreatePage() {
       newRange.collapse(true);
       selection.removeAllRanges();
       selection.addRange(newRange);
+      area.focus();
+      return;
+    }
 
-    } else {
-      // 文字を選んでいる場合：選んだ文字の大きさを変える
-      const fragment = range.extractContents();
+    // 文字を選んでいる場合：選んだ文字の大きさを変える
+    const work = range.cloneRange();
+    expandRangeToWikiLinks(work);
 
-      // 中にある古い大きさ指定は消す（新しい大きさを優先）
-      fragment.querySelectorAll("span").forEach(inner => {
-        inner.style.fontSize = "";
-        if (!inner.getAttribute("style")) {
-          inner.replaceWith(...inner.childNodes);
-        }
-      });
+    const nodes = collectTextNodesInRange(area, work);
 
-      span.appendChild(fragment);
-      range.insertNode(span);
+    if (nodes.length === 0) {
+      alert("大きさを変えたい文字を選んでください。");
+      return;
+    }
 
+    nodes.forEach(node => {
+      const parent = node.parentElement;
+
+      if (isFontSpan(parent) && parent.childNodes.length === 1) {
+        // すでに大きさが付いている文字は、その設定を書き換える
+        parent.style.fontSize = value;
+      } else {
+        const span = document.createElement("span");
+        span.style.fontSize = value;
+        node.replaceWith(span);
+        span.appendChild(node);
+      }
+    });
+
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+
+    tidyFontSpansAround(area);
+
+    // 大きさを変えた文字を選んだままにする（続けて別の大きさを押せるように）
+    if (first.isConnected && last.isConnected) {
       const newRange = document.createRange();
-      newRange.selectNodeContents(span);
+      newRange.setStart(first, 0);
+      newRange.setEnd(last, last.textContent.length);
       selection.removeAllRanges();
       selection.addRange(newRange);
     }
-
-    // 中身が空になった span を片付ける
-    area.querySelectorAll("span").forEach(item => {
-      if (!item.textContent && !item.querySelector("img")) item.remove();
-    });
 
     area.focus();
   }
