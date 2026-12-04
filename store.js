@@ -25,7 +25,11 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-lite.js";
 
 import {
-  getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  getRedirectResult,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
@@ -46,7 +50,36 @@ export const isConfigured = Boolean(
 let db = null;
 let auth = null;
 let user = null;
-let userReady = null;
+let userReady = null;  // 表示に使うログイン状態（スマホに覚えておいたもの）
+let authReady = null;  // Firebase が確かめたログイン状態
+
+// 前回のログイン状態をスマホに覚えておく
+// （起動のたびに Google に確認が終わるのを待たずに、すぐ表示するため）
+const LAST_USER_KEY = "yatsuraWikiLastUser";
+
+function readLastUser() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_USER_KEY) || "null");
+    return saved && saved.uid ? saved : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function rememberUser(current) {
+  try {
+    if (current) {
+      localStorage.setItem(
+        LAST_USER_KEY,
+        JSON.stringify({ uid: current.uid, displayName: current.displayName || "" })
+      );
+    } else {
+      localStorage.removeItem(LAST_USER_KEY);
+    }
+  } catch (error) {
+    // 覚えておけなくても、確認を待つだけなので困らない
+  }
+}
 
 // 最初に1回呼ぶ（ログイン状態が分かるまで待つ）
 // 公開された記事の読み込みは、ログイン状態の確認と同時に始められる
@@ -55,7 +88,12 @@ export function init() {
 
   // 値が undefined の項目があっても保存できるようにする
   db = initializeFirestore(app, { ignoreUndefinedProperties: true });
-  auth = getAuth(app);
+  // ログイン状態はスマホに保存してあるものを読むだけにする
+  // （Google のログイン画面の準備は、ログインするときまで読み込まない。
+  //   スマホでは起動のたびにこの準備を待っていて、表示が遅くなっていたため）
+  auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence]
+  });
 
   // 動作テスト用（firebase-config.js に useEmulator: true があるときだけ）
   if (firebaseConfig.useEmulator) {
@@ -63,15 +101,62 @@ export function init() {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
   }
 
-  userReady = new Promise(resolve => {
-    const stop = onAuthStateChanged(auth, current => {
-      stop();
-      user = current;
-      resolve(current);
+  const cameFromRedirect = takeRedirectFlag();
+
+  authReady = (async () => {
+    // ページを移動してログインしてきたときだけ、その結果を受け取る
+    if (cameFromRedirect) {
+      try {
+        await getRedirectResult(auth, browserPopupRedirectResolver);
+      } catch (error) {
+        // ログインできなかった場合は、ログインしていない状態で表示する
+      }
+    }
+
+    return new Promise(resolve => {
+      const stop = onAuthStateChanged(auth, current => {
+        stop();
+        resolve(current);
+      });
     });
+  })();
+
+  const lastUser = cameFromRedirect ? null : readLastUser();
+
+  // Firebase の確認が終わったら、覚えておいたログイン状態と比べる
+  authReady.then(current => {
+    const shown = user;
+    user = current;
+    rememberUser(current);
+
+    // 覚えておいた状態で表示していて、実際と違っていたら（別の場所でログアウトしたなど）、
+    // 正しい状態で表示し直す
+    if (lastUser && (!current || current.uid !== lastUser.uid) && shown) {
+      location.reload();
+    }
   });
 
+  if (lastUser) {
+    // 前回ログインしていたなら、確認を待たずにその状態ですぐ表示する
+    user = lastUser;
+    userReady = Promise.resolve(lastUser);
+  } else {
+    userReady = authReady;
+  }
+
   return userReady;
+}
+
+const REDIRECT_FLAG = "yatsuraWikiRedirectLogin";
+
+function takeRedirectFlag() {
+  try {
+    const flag = sessionStorage.getItem(REDIRECT_FLAG);
+    sessionStorage.removeItem(REDIRECT_FLAG);
+    return flag === "1";
+  } catch (error) {
+    return false;
+  }
 }
 
 // 今ログインしている人（いなければ null）
@@ -84,15 +169,21 @@ export async function signIn() {
   const provider = new GoogleAuthProvider();
 
   try {
-    const result = await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
     user = result.user;
+    rememberUser(result.user);
   } catch (error) {
     // ポップアップが開けない環境では、ページを移動してログインする
     if (
       error.code === "auth/popup-blocked" ||
       error.code === "auth/operation-not-supported-in-this-environment"
     ) {
-      await signInWithRedirect(auth, provider);
+      try {
+        sessionStorage.setItem(REDIRECT_FLAG, "1");
+      } catch (flagError) {
+        // 何もしない
+      }
+      await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
       return;
     }
 
@@ -103,6 +194,15 @@ export async function signIn() {
 export async function signOut() {
   await firebaseSignOut(auth);
   user = null;
+  rememberUser(null);
+
+  // スマホに保存してある下書きを消す
+  const cache = await readArticleCache();
+
+  if (cache && cache.drafts) {
+    cache.drafts = null;
+    await writeArticleCache(cache);
+  }
 }
 
 // ==============================
@@ -118,6 +218,7 @@ const INDEX_ID = "index";
 const ARTICLE_CACHE_NAME = "yatsura-wiki-articles-v1";
 const DIRTY_KEY = "yatsuraWikiArticlesChangedAt";
 const RECHECK_MS = 30 * 1000;               // この時間以内なら確認を省く
+const MAX_STALE_MS = 7 * 24 * 60 * 60 * 1000; // 1週間以上たっていたら、確認してから表示する
 const FULL_REFRESH_MS = 12 * 60 * 60 * 1000; // 12時間に1回は全部読み直す（念のため）
 const MAX_SINGLE_FETCH = 15;                 // 変わった記事がこれより多ければまとめて読み直す
 
@@ -239,16 +340,10 @@ async function repairIndex(items, indexDoc) {
   }
 }
 
-// 公開された記事を読み込む
-async function loadPublished() {
+// 公開された記事を、Firebase と照らし合わせて最新にする
+async function syncPublished(cache) {
   const now = Date.now();
-  const cache = (await readArticleCache()) || { items: {}, fullAt: 0, checkedAt: 0 };
   const hasCache = Object.keys(cache.items).length > 0;
-
-  // 少し前に確認したばかりで、そのあと保存・削除もしていなければ、そのまま使う
-  if (hasCache && now - cache.checkedAt < RECHECK_MS && changedAt() < cache.checkedAt) {
-    return Object.values(cache.items);
-  }
 
   // 「全部載っている」印のある目次だけを使う（一部しか載っていない目次だと記事が消えて見えるため）
   const indexDoc = hasCache && now - cache.fullAt < FULL_REFRESH_MS ? await readIndexDoc() : null;
@@ -285,7 +380,7 @@ async function loadPublished() {
       });
     }
   } else {
-    // 初めて開いたとき・目次がまだ無いとき・1日たったときは全部読み込む
+    // 初めて開いたとき・目次がまだ無いとき・12時間たったときは全部読み込む
     items = await fetchAllPublished();
     cache.fullAt = now;
 
@@ -296,33 +391,65 @@ async function loadPublished() {
     }
   }
 
-  cache.items = items;
-  cache.checkedAt = now;
-  writeArticleCache(cache);
+  return items;
+}
 
-  return Object.values(items);
+// 自分の下書きだけを読み込む（公開した記事まで読み込まないように）
+async function fetchDrafts(uid) {
+  const snapshot = await getDocs(
+    query(
+      collection(db, ARTICLES),
+      where("ownerId", "==", uid),
+      where("draft", "==", true)
+    )
+  );
+
+  return Object.values(snapshotToMap(snapshot));
+}
+
+// Firebase と照らし合わせて、スマホに保存してある記事を最新にする
+async function refreshArticles(cache, uid) {
+  // 照らし合わせを始めた時刻を記録する（途中で自分が保存した場合に、次で必ず確認するため）
+  const startedAt = Date.now();
+
+  const [items, drafts] = await Promise.all([
+    syncPublished(cache),
+    uid ? fetchDrafts(uid) : Promise.resolve([])
+  ]);
+
+  cache.items = items;
+  cache.checkedAt = startedAt;
+  if (uid) cache.drafts = { uid, items: drafts };
+  await writeArticleCache(cache);
+
+  return [...Object.values(items), ...drafts];
 }
 
 // 記事を全部読み込む（公開された記事＋自分の下書き）
-// 公開された記事の読み込みと、ログイン状態の確認・下書きの読み込みを同時に進める
+// ・スマホに保存してある記事があれば、それですぐ表示する
+//   （Firebase との照らし合わせは後ろで行い、次のページから反映される）
+// ・自分で保存・削除したあとや、初めて開いたときは、照らし合わせてから表示する
 export async function fetchArticles() {
-  const publishedPromise = loadPublished();
+  const now = Date.now();
+  const cache = (await readArticleCache()) || { items: {}, fullAt: 0, checkedAt: 0, drafts: null };
+  const current = await userReady;
+  const uid = current ? current.uid : null;
 
-  const draftsPromise = userReady.then(current => {
-    if (!current) return [];
+  const hasCache = Object.keys(cache.items).length > 0;
+  const changed = changedAt();
+  const dirty = changed > 0 && changed >= cache.checkedAt;
+  const notTooOld = now - cache.checkedAt < MAX_STALE_MS;
+  const draftsKnown = !uid || (cache.drafts && cache.drafts.uid === uid);
 
-    // 自分の下書きだけを読み込む（公開した記事まで読み込まないように）
-    return getDocs(
-      query(
-        collection(db, ARTICLES),
-        where("ownerId", "==", current.uid),
-        where("draft", "==", true)
-      )
-    ).then(snapshot => Object.values(snapshotToMap(snapshot)));
-  });
+  if (hasCache && !dirty && notTooOld && draftsKnown) {
+    if (now - cache.checkedAt >= RECHECK_MS) {
+      refreshArticles(cache, uid).catch(() => {});
+    }
 
-  const [published, drafts] = await Promise.all([publishedPromise, draftsPromise]);
-  return [...published, ...drafts];
+    return [...Object.values(cache.items), ...(uid ? cache.drafts.items : [])];
+  }
+
+  return refreshArticles(cache, uid);
 }
 
 // タイトルで公開記事を1つ探す（目次にまだ載っていない記事を開いたときのため）
@@ -345,6 +472,8 @@ function toDocumentData(article) {
 // 記事の書き込みと目次の書き換えを、まとめて1回で行う
 // （目次のルールがまだ追加されていないときは、記事だけ保存する）
 async function commitWithIndex(writeArticles, indexPatch) {
+  await authReady;
+
   const batch = writeBatch(db);
   writeArticles(batch);
 
@@ -367,6 +496,7 @@ async function commitWithIndex(writeArticles, indexPatch) {
 
 // 新しい記事を保存して、その id を返す
 export async function createArticle(article) {
+  await authReady;
   const reference = doc(collection(db, ARTICLES));
   const rev = newRev();
 
@@ -415,6 +545,7 @@ export async function deleteArticle(id) {
 
 // 画像を保存して、その id を返す
 export async function uploadImage(dataUrl) {
+  await authReady;
   const reference = await addDoc(collection(db, IMAGES), {
     data: dataUrl,
     ownerId: user.uid,
